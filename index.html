@@ -3,14 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive map of cloudburst hazard and priority sites for nature-based stormwater solutions in 68 Swedish towns. Master's thesis, Dalarna University.">
+<meta name="author" content="Fatima Farasat and Pooja Singh Thakur">
 <title>Cloudburst priority map</title>
-<meta name="claude:search" content="Interactive planner map of cloudburst hazard and priority sites for nature-based stormwater solutions in 68 Swedish towns, in English and Swedish. Pick a town, switch layers, click a 50 m cell for a plain-language explanation, list and download the ranked candidate sites, change the weights, print a town sheet, browse all towns and read the method and validation. Shaded-relief maps with blue hazard, green candidate sites and red circles for real flood places.">
 <style>
-/* VOICE: a planner's working sheet — calm, exact, nothing decorative
-   IDEA: a municipal map table: one town on shaded relief, layers laid over it
-   PICTURE: the map itself, large, with water-blue hazard and green candidate sites
-   COLOUR and TYPE: white sheet, near-black ink, water blue + vegetation green; Space Grotesk titles, Inter text
-   LAYOUT: control column left (town card, sites, layers, weights), map fills the rest; stacks under 900px */
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf9,#121416);--panel:light-dark(#ffffff,#1a1d20);--ink:light-dark(#16181a,#e9ecef);--mute:light-dark(#5d646b,#9aa3ab);--line:light-dark(#e2e4e1,#2c3136);--blue:light-dark(#1d6fb8,#5aa6ec);--green:light-dark(#1a7f37,#4cc26b);--red:#d1242f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -77,8 +73,7 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
 <main>
 <aside>
   <section id="card" aria-live="polite"><h2 id="cardTitle">Town</h2><div class="kv" id="kv"></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="printBtn" data-t="printBtn">Print town sheet</button></div>
-    <p class="small" id="printNote" hidden data-t="printNote">Printing works on the public website, not inside Claude.</p></section>
+    <div class="row" style="margin-top:10px"><button class="btn" id="printBtn" data-t="printBtn">Print town sheet</button></div></section>
   <section id="fpSec" hidden><h2 data-t="fpTitle">Real flood places in this town</h2><div class="chips" id="fpList"></div><p id="fpSrc" class="small"></p><p class="small" data-t="fpClick">Click a place to zoom to it.</p></section>
   <section id="siteSec"><h2 data-t="sitesTitle">Candidate sites in this town</h2>
     <p class="small" style="margin:0 0 4px" data-t="sitesIntro">Ranked by priority at the current weights. Click a row to zoom to the site and see why it is ranked.</p>
@@ -100,7 +95,6 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
   <section id="ask"><h2 data-t="qTitle">Quick questions</h2>
     <p class="small" style="margin:0 0 4px" data-t="qIntro">Answered from the map's own data for the town on screen.</p>
     <div class="chips" id="chips"></div>
-    <div id="askBox" hidden><textarea id="q" aria-label="Question"></textarea><button class="btn pri" id="go" style="margin-top:6px" data-t="ask">Ask</button></div>
     <div class="ans" id="ans" aria-live="polite"></div></section>
   <section><h2 data-t="readTitle">How to read this map</h2><p style="font-size:13px;margin:0" data-t="readText">Each square is one 50 m planning cell. Blue shows where the machine-learning model expects water to collect in a cloudburst; green shows candidate sites for nature-based solutions. This is a screening tool, not a design: it does not see drain pipes, and every site needs a check on the ground.</p></section>
   <section style="border:0;font-size:12px;color:var(--mute)" data-t="footer">Thesis MI4002, Dalarna University · Fatima Farasat and Pooja Singh Thakur · Background: Lantmäteriet Topografi 50 and elevation model; land cover: Naturvårdsverket NMD; cloudburst maps: Länsstyrelsen Uppsala and Länsstyrelsen Jönköping. No property lines, owners or addresses are shown.</section>
@@ -196,7 +190,7 @@ const TX = {
   title:'Cloudburst priority map',
   subtitle:'Where nature-based stormwater solutions should go first in 68 Swedish towns: machine-learning flood hazard, priority, certainty and the reasons behind each 50 m cell.',
   methodBtn:'Method & validation', allBtn:'All towns', back:'Back to map', town:'Town', floodTag:' · flood places',
-  printBtn:'Print town sheet', printNote:'Printing works on the public website, not inside Claude.',
+  printBtn:'Print town sheet',
   fpTitle:'Real flood places in this town', fpClick:'Click a place to zoom to it.', fpBox:'Real flood places', fpNone:'(none recorded here)', rdBox:'Streets and railways', fpOne:'Real flood place',
   srcDal:'Source: Länsstyrelsen Dalarna (2022), flood of 17–18 August 2021.', srcJkp:'Source: Länsstyrelsen Jönköping (2025), flood of 10 July 2024.',
   sitesTitle:'Candidate sites in this town', sitesIntro:'Ranked by priority at the current weights. Click a row to zoom to the site and see why it is ranked.',
@@ -208,7 +202,7 @@ const TX = {
   wTitle:'What if the weights change?', wLabel:'Need × feasibility vs co-benefit (w)', hsLabel:'Hazard share of need', iwTitle:'Weight of each indicator',
   reset:'Back to the thesis weights', keptBase:'Thesis weights. Move a slider to see how many candidate sites stay.', kept:'<b>{p} %</b> of the thesis candidate sites stay in the top 20 %',
   gPress:'Need: pressure', gFeas:'Feasibility', gCo:'Co-benefit',
-  qTitle:'Quick questions', qIntro:"Answered from the map's own data for the town on screen.", ask:'Ask', askPh:'Or type your own question (works inside Claude)',
+  qTitle:'Quick questions', qIntro:"Answered from the map's own data for the town on screen.",
   readTitle:'How to read this map', readText:'Each square is one 50 m planning cell. Blue shows where the machine-learning model expects water to collect in a cloudburst; green shows candidate sites for nature-based solutions. This is a screening tool, not a design: it does not see drain pipes, and every site needs a check on the ground.',
   footer:'Thesis MI4002, Dalarna University · Fatima Farasat and Pooja Singh Thakur · Background: Lantmäteriet Topografi 50 and elevation model; land cover: Naturvårdsverket NMD; cloudburst maps: Länsstyrelsen Uppsala and Länsstyrelsen Jönköping. No property lines, owners or addresses are shown.',
   citeTitle:'Cite this map', copyCite:'Copy citation', copyFail:'Select the text above and copy it',
@@ -245,7 +239,7 @@ const TX = {
   title:'Skyfallskarta för prioritering',
   subtitle:'Var naturbaserade dagvattenlösningar bör placeras först i 68 svenska tätorter: skyfallsfara från en maskininlärningsmodell, prioritet, säkerhet och skälen bakom varje ruta på 50 m.',
   methodBtn:'Metod och validering', allBtn:'Alla tätorter', back:'Tillbaka till kartan', town:'Tätort', floodTag:' · översvämningsplatser',
-  printBtn:'Skriv ut tätortsblad', printNote:'Utskrift fungerar på den publika webbplatsen, inte inne i Claude.',
+  printBtn:'Skriv ut tätortsblad',
   fpTitle:'Verkliga översvämningsplatser i tätorten', fpClick:'Klicka på en plats för att zooma dit.', fpBox:'Verkliga översvämningsplatser', fpNone:'(inga registrerade här)', rdBox:'Gator och järnvägar', fpOne:'Verklig översvämningsplats',
   srcDal:'Källa: Länsstyrelsen Dalarna (2022), översvämningen 17–18 augusti 2021.', srcJkp:'Källa: Länsstyrelsen Jönköping (2025), översvämningen 10 juli 2024.',
   sitesTitle:'Kandidatplatser i tätorten', sitesIntro:'Rangordnade efter prioritet med nuvarande vikter. Klicka på en rad för att zooma dit och se varför platsen rankas.',
@@ -257,7 +251,7 @@ const TX = {
   wTitle:'Vad händer om vikterna ändras?', wLabel:'Behov × genomförbarhet mot mervärde (w)', hsLabel:'Farans andel av behovet', iwTitle:'Vikt för varje indikator',
   reset:'Tillbaka till uppsatsens vikter', keptBase:'Uppsatsens vikter. Flytta ett reglage för att se hur många kandidatplatser som finns kvar.', kept:'<b>{p} %</b> av uppsatsens kandidatplatser finns kvar bland de bästa 20 %',
   gPress:'Behov: tryck', gFeas:'Genomförbarhet', gCo:'Mervärde',
-  qTitle:'Snabba frågor', qIntro:'Besvaras med kartans egna data för tätorten som visas.', ask:'Fråga', askPh:'Eller skriv en egen fråga (fungerar inne i Claude)',
+  qTitle:'Snabba frågor', qIntro:'Besvaras med kartans egna data för tätorten som visas.',
   readTitle:'Så läser du kartan', readText:'Varje ruta är en planeringsruta på 50 m. Blått visar var maskininlärningsmodellen bedömer att vatten samlas vid skyfall; grönt visar kandidatplatser för naturbaserade lösningar. Kartan är ett screeningverktyg, inte en projektering: den ser inte dagvattenledningar, och varje plats behöver kontrolleras på plats.',
   footer:'Masteruppsats MI4002, Högskolan Dalarna · Fatima Farasat och Pooja Singh Thakur · Bakgrund: Lantmäteriet Topografi 50 och höjdmodell; marktäcke: Naturvårdsverket NMD; skyfallskarteringar: Länsstyrelsen Uppsala och Länsstyrelsen Jönköping. Inga fastighetsgränser, ägare eller adresser visas.',
   citeTitle:'Citera kartan', copyCite:'Kopiera referens', copyFail:'Markera texten ovan och kopiera den',
@@ -291,7 +285,7 @@ const TX = {
   sheetSrc:'Källa',
  }};
 let lang = 'en';
-try { const s = localStorage.getItem('cbm-lang'); lang = s || (navigator.language || '').toLowerCase().startsWith('sv') ? (s || 'sv') : 'en'; } catch {}
+try { const s = localStorage.getItem('cloudburst-map-lang'); lang = s || (navigator.language || '').toLowerCase().startsWith('sv') ? (s || 'sv') : 'en'; } catch {}
 const tr = (k, v = {}) => String(TX[lang][k] ?? TX.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
 const loc = () => lang === 'sv' ? 'sv-SE' : 'en';
 function fmt(v, d = 2) { if (isNaN(v)) return '–'; const s = v.toFixed(d); return lang === 'sv' ? s.replace('.', ',') : s; }
@@ -580,31 +574,6 @@ function quick(n) {
   }
 }
 
-// ---- typed questions: only inside Claude, where the page can ask the model -------------
-const tools = [
-  {name: 'list_towns', description: 'All towns with county, model test AUC, candidate sites, mean hazard, hazard at sites, robust share, people at sites.', execute: () => META.towns},
-  {name: 'town_sites', description: 'Candidate sites (top 20 %) in a town at the CURRENT weights, sorted by priority. Each has id, model hazard, official share, certainty, need, feasibility, co-benefit.',
-   inputSchema: {type: 'object', properties: {town: {type: 'string'}, n: {type: 'integer'}, robust_only: {type: 'boolean'}, min_hazard: {type: 'number'}}, required: ['town']},
-   execute: async ({town, n = 15, robust_only = false, min_hazard = 0}) => { const t = META.towns.find(x => x.name.toLowerCase() === String(town).toLowerCase()); if (!t) throw new Error('unknown town');
-     if (!T || T.id !== t.id) { $('town').value = t.id; await loadTown(t.id); }
-     const out = siteIds(robust_only).filter(j => T.ai[j] >= min_hazard);
-     return {town: t.name, total: out.length, sites: out.slice(0, Math.min(n, 40)).map(j => ({id: j, ai_hazard: +T.ai[j].toFixed(2), official: isNaN(T.off[j]) ? null : +T.off[j].toFixed(2), certainty: isNaN(T.cert[j]) ? null : +T.cert[j].toFixed(2), need: +T.N[j].toFixed(2), feasibility: +T.F[j].toFixed(2), co_benefit: +T.C[j].toFixed(2)}))}; }},
-  {name: 'highlight', description: 'Highlight cells (ids from town_sites) on the map with an orange outline.',
-   inputSchema: {type: 'object', properties: {ids: {type: 'array', items: {type: 'integer'}}}, required: ['ids']},
-   execute: ({ids}) => { hi = new Set(ids.filter(j => j >= 0 && j < T.n)); paint(); return `highlighted ${hi.size} cells`; }}];
-let sample = null, ctl = null;
-if (window.claude?.use) window.claude.use('sample').then(s => { sample = s; $('askBox').hidden = !s; }).catch(() => {});
-async function ask() {
-  const q = $('q').value.trim(); if (!q || !sample) return; ctl?.abort(); ctl = new AbortController(); $('ans').textContent = '…';
-  const sys = `You help a municipal planner read a thesis map of cloudburst hazard and priority sites for nature-based stormwater solutions (rain gardens, swales, ponds) in Swedish towns.
-Facts: a machine-learning model (XGBoost) was trained on official cloudburst maps of Uppsala county and tested on unseen towns (median AUC 0.94 Uppsala, 0.90 Jönköping county). Priority = mask × (w × need × feasibility + (1−w) × co-benefit), need = hazard share × model hazard + rest × pressure. Candidate sites = top 20 % per town. Certainty = share of 300 random weight sets in which a site stays top 20 %; robust = 0.8 or more. The model ranks hazard, it does not give water depth and does not see drain pipes. Call it 'the machine-learning model' or 'the model', never 'AI'.
-Current town: ${META.towns.find(t => t.id === T?.id)?.name || 'none'}. Current weights: w=${$('w').value}, hazard share=${$('hs').value}. Answer in ${lang === 'sv' ? 'Swedish' : 'English'}.
-Use the tools for every number. Answer in at most 120 words, plain language, no markdown tables. When you list sites, also call highlight with their ids so the planner sees them.`;
-  try { const r = await sample([{role: 'user', content: sys + '\n\nQuestion: ' + q}], {tools, signal: ctl.signal, modelTier: 'default', onText: ({text}) => { $('ans').textContent = text; }});
-    $('ans').textContent = r.text; }
-  catch (e) { $('ans').textContent = e.code === 'rate_limited' ? 'Too many questions just now: wait a minute and try again.' : 'The question could not be answered. Try again.'; }
-}
-$('go').onclick = ask; $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ask(); });
 
 // ---- all towns (gallery) ------------------------------------------------------
 let galOpen = false, galCards = null, queue = [], busy = 0, methOpen = false;
@@ -735,8 +704,7 @@ $('printBtn').onclick = () => {
     <h2>${esc(tr('sheetRead'))}</h2><p>${esc(tr('sheetReadT'))}</p>
     ${(T.meta.places || []).length ? `<p>${esc(T.id === 'borlaenge' ? tr('srcDal') : tr('srcJkp'))}</p>` : ''}
     <p style="font-size:9pt">${esc(tr('sheetSrc'))}: ${esc($('cite').textContent.trim())}</p>`;
-  const inClaude = !!window.claude; $('printNote').hidden = !inClaude;
-  try { window.print(); } catch { $('printNote').hidden = false; }
+  window.print();
 };
 
 // ---- language switch -------------------------------------------------------------
@@ -744,7 +712,6 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(e => { const v = TX[lang][e.dataset.t]; if (typeof v === 'string') e.textContent = v; });
   $('langBtn').textContent = lang === 'sv' ? 'English' : 'Svenska'; $('langBtn').lang = lang === 'sv' ? 'en' : 'sv';
-  $('q').placeholder = tr('askPh');
   $('layers').innerHTML = LAYERS.map(l => `<label><input type="radio" name="lay" value="${l.k}"${l.k === layer ? ' checked' : ''}>${esc(l.n[lang])}<small>${esc(l.note[lang])}</small></label>`).join('');
   $('cmp').innerHTML = `<option value="">${esc(tr('off'))}</option>` + LAYERS.map(l => `<option value="${l.k}"${l.k === cmp ? ' selected' : ''}>${esc(l.n[lang])}</option>`).join('');
   $('iw').innerHTML = Object.entries(GROUPS).map(([g, cols]) => `<p class="small" style="margin:8px 0 2px">${esc({pressure: tr('gPress'), feasibility: tr('gFeas'), co: tr('gCo')}[g])}</p>` +
@@ -765,7 +732,7 @@ function applyLang() {
   if (galOpen) buildGal();
   if (T) { card(); setLayer(layer); showKept(T.kept === 1); sitesList(); if (sel >= 0) showCell(sel); if ($('ans').textContent) $('ans').textContent = ''; }
 }
-$('langBtn').onclick = () => { lang = lang === 'sv' ? 'en' : 'sv'; try { localStorage.setItem('cbm-lang', lang); } catch {} applyLang(); };
+$('langBtn').onclick = () => { lang = lang === 'sv' ? 'en' : 'sv'; try { localStorage.setItem('cloudburst-map-lang', lang); } catch {} applyLang(); };
 
 $('citeUrl').textContent = location.href.split('#')[0];
 $('copyCite').onclick = async () => { try { await navigator.clipboard.writeText($('cite').textContent.trim()); $('copyCite').textContent = tr('copied'); } catch { $('copyCite').textContent = tr('copyFail'); } };
