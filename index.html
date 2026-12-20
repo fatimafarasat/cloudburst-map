@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloudburst priority map</title>
+<meta name="claude:search" content="Interactive planner map of cloudburst hazard and priority sites for nature-based stormwater solutions in 68 Swedish towns, in English and Swedish. Pick a town, switch layers, click a 50 m cell for a plain-language explanation, list and download the ranked candidate sites, change the weights, print a town sheet, browse all towns and read the method and validation. Shaded-relief maps with blue hazard, green candidate sites and red circles for real flood places.">
 <style>
 /* VOICE: a planner's working sheet — calm, exact, nothing decorative
    IDEA: a municipal map table: one town on shaded relief, layers laid over it
    PICTURE: the map itself, large, with water-blue hazard and green candidate sites
    COLOUR and TYPE: white sheet, near-black ink, water blue + vegetation green; Space Grotesk titles, Inter text
-   LAYOUT: control column left (town card, layers, weights, ask), map fills the rest; stacks under 900px */
+   LAYOUT: control column left (town card, sites, layers, weights), map fills the rest; stacks under 900px */
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf9,#121416);--panel:light-dark(#ffffff,#1a1d20);--ink:light-dark(#16181a,#e9ecef);--mute:light-dark(#5d646b,#9aa3ab);--line:light-dark(#e2e4e1,#2c3136);--blue:light-dark(#1d6fb8,#5aa6ec);--green:light-dark(#1a7f37,#4cc26b);--red:#d1242f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -22,90 +23,109 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--blue);outline-offse
 </head>
 <body>
 <style>
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;padding:18px max(2vw,16px) 14px;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;padding:16px max(2vw,16px) 12px;border-bottom:1px solid var(--line)}
 header h1{font-size:clamp(24px,3vw,34px)}
-header p{margin:4px 0 0;color:var(--mute);font-size:14px;max-width:64ch}
-.pick{margin-inline-start:auto;display:flex;gap:8px;align-items:center}
+header p{margin:4px 0 0;color:var(--mute);font-size:14px;max-width:70ch}
+.pick{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pick select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:16px;max-width:260px}
-.note{background:light-dark(#fff4d6,#3a3014);border-bottom:1px solid var(--line);padding:6px max(2vw,16px);font-size:13px}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 </style>
 <header>
-  <div><h1>Cloudburst priority map</h1>
-  <p>Where nature-based stormwater solutions should go first in 68 Swedish towns: machine-learning flood hazard, priority, certainty and the reasons behind each 50 m cell.</p></div>
-  <div class="pick"><button class="btn" id="allBtn" aria-pressed="false">All towns</button><label style="display:flex;gap:8px;align-items:center"><span>Town</span><select id="town" aria-label="Town"><option>Loading…</option></select></label></div>
+  <div><h1 data-t="title">Cloudburst priority map</h1>
+  <p data-t="subtitle">Where nature-based stormwater solutions should go first in 68 Swedish towns: machine-learning flood hazard, priority, certainty and the reasons behind each 50 m cell.</p></div>
+  <div class="pick">
+    <button class="btn" id="methBtn" aria-pressed="false" data-t="methodBtn">Method &amp; validation</button>
+    <button class="btn" id="allBtn" aria-pressed="false" data-t="allBtn">All towns</button>
+    <label style="display:flex;gap:8px;align-items:center"><span data-t="town">Town</span><select id="town" aria-label="Town"><option>Loading…</option></select></label>
+    <button class="btn" id="langBtn" lang="sv">Svenska</button>
+  </div>
 </header>
-<div class="note" id="sampleNote" hidden>Test data only: the real results replace this as soon as the export from step 17 is added.</div>
 
 <style>
-main{display:grid;grid-template-columns:340px minmax(0,1fr);height:calc(100vh - 110px);min-height:560px}
-aside{overflow-y:auto;border-right:1px solid var(--line);padding:14px 16px 40px;background:var(--panel)}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);height:calc(100vh - 106px);min-height:560px}
+aside{overflow-y:auto;border-right:1px solid var(--line);padding:12px 16px 40px;background:var(--panel)}
 aside section{padding:12px 0;border-bottom:1px solid var(--line)}
 aside h2{font-size:15px;margin-bottom:8px}
 .kv{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px}.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .kv span{color:var(--mute)}
+.small{font-size:12px;color:var(--mute);margin:4px 0 0}
 .lay{display:grid;gap:2px}.lay label{display:flex;gap:8px;align-items:center;min-height:32px;cursor:pointer}
 .lay input{width:18px;height:18px;accent-color:var(--blue)}
 .lay small{color:var(--mute);margin-inline-start:auto}
 .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:6px}
 .legend i{flex:1;height:10px;border-radius:3px}
+.mean{font-size:13px;margin:6px 0 0;padding:8px 10px;border-left:3px solid var(--blue);background:var(--bg)}
 .sl{display:grid;grid-template-columns:1fr 44px;gap:0 8px;align-items:center;font-size:14px;margin:6px 0}
 .sl input{grid-column:1/-1;width:100%;accent-color:var(--green);height:28px}.sl output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 details summary{cursor:pointer;min-height:32px;display:flex;align-items:center;color:var(--blue)}
-.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
 .kept{font-size:14px;margin-top:8px}.kept b{font-size:22px;font-family:"Space Grotesk",sans-serif}
 textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;resize:vertical}
 .ans{white-space:pre-wrap;font-size:14px;margin-top:8px}.ans:empty{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:4px 10px;font-size:13px}
-@media(max-width:900px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;order:2}.mapwrap{height:70vh}}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sites{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:6px}
+.sites th{text-align:right;font-weight:600;color:var(--mute);padding:4px 4px;border-bottom:1px solid var(--line)}
+.sites td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line)}
+.sites th:first-child,.sites td:first-child{text-align:left}
+.sites tbody tr{cursor:pointer}.sites tbody tr:hover{background:var(--bg)}
+.sites tr.on{outline:2px solid var(--blue);outline-offset:-2px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px;vertical-align:-1px}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;order:2}.mapwrap{height:72vh}}
 </style>
 <main>
 <aside>
-  <section id="card" aria-live="polite"><h2 id="cardTitle">Town</h2><div class="kv" id="kv"></div></section>
-  <section id="fpSec" hidden><h2>Real flood places in this town</h2><div class="chips" id="fpList"></div><p id="fpSrc" style="font-size:12px;color:var(--mute);margin:4px 0 0"></p><p style="font-size:12px;color:var(--mute);margin:2px 0 0">Click a place to zoom to it.</p></section>
-  <section><details id="about" open><summary><h2 style="margin:0">About this study</h2></summary>
-    <ul style="font-size:13px;margin:6px 0 0;padding-inline-start:18px;display:grid;gap:6px">
-      <li><b>68 towns</b>: 52 in Uppsala County, 15 in Jönköping County and Borlänge in Dalarna, on a grid of 50 m cells.</li>
-      <li><b>Hazard</b>: a machine-learning model (XGBoost) learned the official cloudburst maps (100-year rain) from terrain, land cover and soil, using open national data only.</li>
-      <li><b>Tested on towns it had not seen</b>: median AUC 0.94 in Uppsala County (Test A) and 0.90 in Jönköping County (Test B), better than flow accumulation, a low-point map and a GIS need index in every test town.</li>
-      <li><b>Priority</b> = need × feasibility (weight 0.7) + co-benefit (0.3). Candidate sites are the top 20 % of buildable cells in each town; certainty is the share of 300 random weight sets in which a site stays in the top 20 %.</li>
-      <li><b>Real floods</b>: 14 places that flooded in Borlänge (August 2021) and in Jönköping and Habo (July 2024) ranked at a median 75th percentile of hazard in their towns: suggestive support.</li>
-      <li><b>Limits</b>: a screening tool, not a design. It does not see drain pipes, and every site needs a check on the ground.</li>
-    </ul></details></section>
-  <section><h2>Layer</h2><div class="lay" id="layers"></div><div class="legend" id="legend"></div></section>
-  <section><h2>Compare (swipe)</h2>
+  <section id="card" aria-live="polite"><h2 id="cardTitle">Town</h2><div class="kv" id="kv"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="printBtn" data-t="printBtn">Print town sheet</button></div>
+    <p class="small" id="printNote" hidden data-t="printNote">Printing works on the public website, not inside Claude.</p></section>
+  <section id="fpSec" hidden><h2 data-t="fpTitle">Real flood places in this town</h2><div class="chips" id="fpList"></div><p id="fpSrc" class="small"></p><p class="small" data-t="fpClick">Click a place to zoom to it.</p></section>
+  <section id="siteSec"><h2 data-t="sitesTitle">Candidate sites in this town</h2>
+    <p class="small" style="margin:0 0 4px" data-t="sitesIntro">Ranked by priority at the current weights. Click a row to zoom to the site and see why it is ranked.</p>
+    <label class="small" style="display:flex;gap:6px;align-items:center;min-height:32px"><input type="checkbox" id="robOnly" style="width:18px;height:18px;accent-color:var(--blue)"><span data-t="robOnly">Only robust sites (certainty 0.8 or more)</span></label>
+    <table class="sites"><thead><tr><th>#</th><th data-t="colClass">Class</th><th data-t="colHaz">Hazard</th><th data-t="colCert">Certainty</th><th data-t="colPeople">People</th></tr></thead><tbody id="siteRows"></tbody></table>
+    <p class="small" id="siteCount"></p>
+    <div class="row" style="margin-top:6px"><button class="btn" id="moreSites" data-t="moreSites">Show 25 more</button><button class="btn" id="csvBtn" data-t="csvBtn">Download CSV</button><button class="btn" id="copyCsv" data-t="copyCsv">Copy table</button></div>
+    <p class="small" data-t="csvNote">The CSV lists every candidate site with SWEREF 99 TM coordinates of the 50 m cell centre, ready for a municipal GIS.</p></section>
+  <section><h2 data-t="layerTitle">Layer</h2><div class="lay" id="layers"></div><div class="legend" id="legend"></div><p class="mean" id="meaning"></p></section>
+  <section><h2 data-t="cmpTitle">Compare (swipe)</h2>
     <select id="cmp" class="btn" style="width:100%" aria-label="Second layer for the swipe"></select>
-    <p style="font-size:13px;color:var(--mute);margin:6px 0 0">Drag the white line on the map: left = layer above, right = this layer.</p></section>
-  <section><h2>What if the weights change?</h2>
-    <div class="sl"><label for="w">Need × feasibility vs co-benefit (w)</label><output id="wo"></output><input type="range" id="w" min="0" max="1" step="0.05" value="0.7"></div>
-    <div class="sl"><label for="hs">Hazard share of need</label><output id="hso"></output><input type="range" id="hs" min="0" max="1" step="0.05" value="0.5"></div>
-    <details><summary>Weight of each indicator</summary><div id="iw"></div></details>
+    <p class="small" data-t="cmpHelp">Drag the white line on the map: left = layer above, right = this layer.</p></section>
+  <section><h2 data-t="wTitle">What if the weights change?</h2>
+    <div class="sl"><label for="w" data-t="wLabel">Need × feasibility vs co-benefit (w)</label><output id="wo"></output><input type="range" id="w" min="0" max="1" step="0.05" value="0.7"></div>
+    <div class="sl"><label for="hs" data-t="hsLabel">Hazard share of need</label><output id="hso"></output><input type="range" id="hs" min="0" max="1" step="0.05" value="0.5"></div>
+    <details><summary data-t="iwTitle">Weight of each indicator</summary><div id="iw"></div></details>
     <div class="kept" id="kept"></div>
-    <button class="btn" id="reset" style="margin-top:8px">Back to the thesis weights</button></section>
-  <section id="ask"><h2>Quick questions</h2>
-    <p style="font-size:13px;color:var(--mute);margin:0 0 4px">Answered from the map's own data for the town on screen.</p>
+    <button class="btn" id="reset" style="margin-top:8px" data-t="reset">Back to the thesis weights</button></section>
+  <section id="ask"><h2 data-t="qTitle">Quick questions</h2>
+    <p class="small" style="margin:0 0 4px" data-t="qIntro">Answered from the map's own data for the town on screen.</p>
     <div class="chips" id="chips"></div>
+    <div id="askBox" hidden><textarea id="q" aria-label="Question"></textarea><button class="btn pri" id="go" style="margin-top:6px" data-t="ask">Ask</button></div>
     <div class="ans" id="ans" aria-live="polite"></div></section>
-  <section><h2>How to read this map</h2><p style="font-size:13px;margin:0">Each square is one 50 m planning cell. Blue shows where the machine-learning model expects water to collect in a cloudburst; green shows candidate sites for nature-based solutions. This is a screening tool, not a design: it does not see drain pipes, and every site needs a check on the ground.</p></section>
-  <section style="border:0;font-size:12px;color:var(--mute)">Thesis MI4002, Dalarna University · Fatima Farasat and Pooja Singh Thakur · Machine-learning model trained on the Uppsala county cloudburst maps (CC0); test on the Jönköping county cloudburst maps. Background: Lantmäteriet Topografi 50 and elevation model (CC0); land cover: Naturvårdsverket NMD (CC0). No property lines, owners or addresses are shown. The model ranks hazard; it does not forecast water depth.</section>
-  <section style="border:0;font-size:12px"><h2 style="font-size:14px">Cite this map</h2>
+  <section><h2 data-t="readTitle">How to read this map</h2><p style="font-size:13px;margin:0" data-t="readText">Each square is one 50 m planning cell. Blue shows where the machine-learning model expects water to collect in a cloudburst; green shows candidate sites for nature-based solutions. This is a screening tool, not a design: it does not see drain pipes, and every site needs a check on the ground.</p></section>
+  <section style="border:0;font-size:12px;color:var(--mute)" data-t="footer">Thesis MI4002, Dalarna University · Fatima Farasat and Pooja Singh Thakur · Background: Lantmäteriet Topografi 50 and elevation model; land cover: Naturvårdsverket NMD; cloudburst maps: Länsstyrelsen Uppsala and Länsstyrelsen Jönköping. No property lines, owners or addresses are shown.</section>
+  <section style="border:0;font-size:12px"><h2 style="font-size:14px" data-t="citeTitle">Cite this map</h2>
     <p id="cite" style="margin:4px 0;color:var(--mute)">Farasat, F. and Singh Thakur, P. (2026), <i>Cloudburst priority map: machine-learning hazard and priority sites for nature-based stormwater solutions in 68 Swedish towns</i> [interactive web map]. Master’s thesis project (MI4002), Dalarna University. <span id="citeUrl"></span></p>
-    <button class="btn" id="copyCite">Copy citation</button></section>
+    <button class="btn" id="copyCite" data-t="copyCite">Copy citation</button></section>
 </aside>
 
 <style>
 .mapwrap{position:relative;overflow:hidden;background:light-dark(#e9ebe7,#0d0f10);touch-action:none}
 .mapwrap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 .ctrl{position:absolute;top:12px;right:12px;display:grid;gap:6px}
-.ctrl button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:20px}
-.flag{position:absolute;top:12px;left:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
-.cell{position:absolute;left:12px;bottom:12px;width:min(360px,calc(100% - 24px));max-height:70%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0002;font-size:14px}
+.ctrl button{min-width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:20px;padding:0 8px}
+.ctrl button.t{font-size:12px}
+.flag{position:absolute;top:12px;left:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.flag label{display:flex;gap:8px;align-items:center}
+.cell{position:absolute;left:12px;bottom:12px;width:min(390px,calc(100% - 24px));max-height:76%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0002;font-size:14px}
 .cell h2{font-size:16px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
 .cell h2 button{border:0;background:none;font-size:20px;line-height:1;width:32px;height:32px}
+.plain{margin:10px 0 0;padding:8px 10px;background:var(--bg);border-radius:8px;font-size:13.5px}
+.plain p{margin:0 0 4px}.plain p:last-child{margin:0}
 .why{display:grid;grid-template-columns:1fr 90px;gap:4px 10px;margin-top:6px;align-items:center}
 .why .bar{height:10px;border-radius:2px}
 .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
-.gal{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:16px;z-index:5}
+.over{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:16px max(2vw,16px);z-index:5}
 .galbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px;font-size:13px;color:var(--mute)}
 .galbar h2{font-size:20px;color:var(--ink);margin-inline-end:auto}
 .galbar select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:16px}
@@ -117,60 +137,208 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
 .tl{position:absolute;font-size:12px;color:var(--mute)}
 .tc b{font-size:15px}.tc span{font-size:13px;color:var(--mute)}.tc em{font-style:normal;font-size:12px;color:var(--red)}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-inline-end:4px}
+.meth{max-width:900px;font-size:15px}
+.meth h2{font-size:26px;margin-bottom:6px}.meth h3{font-size:18px;margin:22px 0 6px}
+.meth p,.meth li{max-width:72ch}.meth ul{padding-inline-start:20px}
+.meth table{border-collapse:collapse;font-size:14px;margin:6px 0;font-variant-numeric:tabular-nums;width:100%;max-width:760px}
+.meth th,.meth td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.meth th{color:var(--mute);font-weight:600}
+.meth .num{text-align:right}
+.meth .best td{font-weight:600}
+.big{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.big div{flex:1 1 170px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.big b{display:block;font:700 30px/1.1 "Space Grotesk",Inter,sans-serif;color:var(--blue)}.big span{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
 </style>
 <div class="mapwrap" id="wrap">
   <canvas id="cv" aria-label="Map of the selected town" role="img"></canvas>
   <div class="load" id="load">Loading…</div>
-  <div class="flag" style="flex-direction:column;align-items:flex-start;gap:2px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fp" checked> Real flood places <small id="fpNote" style="color:var(--mute)"></small></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rd" checked> Streets and railways</label></div>
-  <div class="ctrl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit town" style="font-size:13px">Fit</button></div>
+  <div class="flag"><label><input type="checkbox" id="fp" checked> <span data-t="fpBox">Real flood places</span> <small id="fpNote" style="color:var(--mute)"></small></label><label><input type="checkbox" id="rd" checked> <span data-t="rdBox">Streets and railways</span></label></div>
+  <div class="ctrl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" class="t" data-t="centre">Centre</button><button id="whole" class="t" data-t="whole">Whole</button></div>
   <div class="cell" id="cell" hidden></div>
-  <div class="gal" id="gal" hidden>
-    <div class="galbar"><h2>All towns</h2>
-      <span><i class="sw" style="background:rgb(26,127,55)"></i>Top 10 % <i class="sw" style="background:rgb(124,201,138)"></i>Next 10 % (thesis weights) <i class="sw" style="border:2px solid var(--red)"></i>Real flood place</span>
-      <label style="display:flex;gap:6px;align-items:center">Sort<select id="gsort" aria-label="Sort towns"><option value="name">Name</option><option value="top20_hazard">Hazard at candidate sites</option><option value="robust">Robust core</option><option value="auc">Model AUC</option><option value="cells">Town size</option></select></label>
-      <label style="display:flex;gap:6px;align-items:center">County<select id="gcounty" aria-label="County"><option value="">All</option></select></label>
+  <div class="over" id="gal" hidden>
+    <div class="galbar"><h2 data-t="allBtn">All towns</h2>
+      <span><i class="sw" style="background:rgb(26,127,55)"></i><span data-t="top10">Top 10 %</span> <i class="sw" style="background:rgb(124,201,138)"></i><span data-t="next10t">Next 10 % (thesis weights)</span> <i class="sw" style="border:2px solid var(--red)"></i><span data-t="fpOne">Real flood place</span></span>
+      <label style="display:flex;gap:6px;align-items:center"><span data-t="sort">Sort</span><select id="gsort" aria-label="Sort towns"></select></label>
+      <label style="display:flex;gap:6px;align-items:center"><span data-t="county">County</span><select id="gcounty" aria-label="County"></select></label>
     </div>
     <div class="grid" id="grid"></div>
-    <p style="font-size:12px;color:var(--mute)">Click a town to open its map. Pictures are drawn as you scroll.</p>
+    <p class="small" data-t="galNote">Click a town to open its map. Pictures are drawn as you scroll.</p>
   </div>
+  <div class="over" id="meth" hidden><div class="meth" id="methBody"></div></div>
 </div>
 </main>
+
+<style>
+#sheet{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body>*:not(#sheet){display:none!important}
+  #sheet{display:block;color:#000;font:11pt/1.4 Inter,Arial,sans-serif}
+  #sheet h1{font-size:20pt;margin:0 0 2mm}#sheet h2{font-size:12pt;margin:5mm 0 2mm}
+  #sheet img{width:100%;max-height:120mm;object-fit:contain;border:1px solid #999}
+  #sheet table{border-collapse:collapse;width:100%;font-size:9.5pt}
+  #sheet td,#sheet th{border-bottom:1px solid #bbb;padding:1.2mm 2mm;text-align:left}
+  #sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+  #sheet p{margin:1mm 0}
+}
+</style>
+<div id="sheet"></div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- language -----------------------------------------------------------------
+const TX = {
+ en: {
+  title:'Cloudburst priority map',
+  subtitle:'Where nature-based stormwater solutions should go first in 68 Swedish towns: machine-learning flood hazard, priority, certainty and the reasons behind each 50 m cell.',
+  methodBtn:'Method & validation', allBtn:'All towns', back:'Back to map', town:'Town', floodTag:' · flood places',
+  printBtn:'Print town sheet', printNote:'Printing works on the public website, not inside Claude.',
+  fpTitle:'Real flood places in this town', fpClick:'Click a place to zoom to it.', fpBox:'Real flood places', fpNone:'(none recorded here)', rdBox:'Streets and railways', fpOne:'Real flood place',
+  srcDal:'Source: Länsstyrelsen Dalarna (2022), flood of 17–18 August 2021.', srcJkp:'Source: Länsstyrelsen Jönköping (2025), flood of 10 July 2024.',
+  sitesTitle:'Candidate sites in this town', sitesIntro:'Ranked by priority at the current weights. Click a row to zoom to the site and see why it is ranked.',
+  robOnly:'Only robust sites (certainty 0.8 or more)', colClass:'Class', colHaz:'Hazard', colCert:'Certainty', colPeople:'People',
+  moreSites:'Show 25 more', csvBtn:'Download CSV', copyCsv:'Copy table', copied:'Copied',
+  csvNote:'The CSV lists every candidate site with SWEREF 99 TM coordinates of the 50 m cell centre, ready for a municipal GIS.',
+  siteCount:'Showing {a} of {b} candidate sites.', noSites:'No candidate site matches.',
+  layerTitle:'Layer', cmpTitle:'Compare (swipe)', off:'Off', cmpHelp:'Drag the white line on the map: left = layer above, right = this layer.',
+  wTitle:'What if the weights change?', wLabel:'Need × feasibility vs co-benefit (w)', hsLabel:'Hazard share of need', iwTitle:'Weight of each indicator',
+  reset:'Back to the thesis weights', keptBase:'Thesis weights. Move a slider to see how many candidate sites stay.', kept:'<b>{p} %</b> of the thesis candidate sites stay in the top 20 %',
+  gPress:'Need: pressure', gFeas:'Feasibility', gCo:'Co-benefit',
+  qTitle:'Quick questions', qIntro:"Answered from the map's own data for the town on screen.", ask:'Ask', askPh:'Or type your own question (works inside Claude)',
+  readTitle:'How to read this map', readText:'Each square is one 50 m planning cell. Blue shows where the machine-learning model expects water to collect in a cloudburst; green shows candidate sites for nature-based solutions. This is a screening tool, not a design: it does not see drain pipes, and every site needs a check on the ground.',
+  footer:'Thesis MI4002, Dalarna University · Fatima Farasat and Pooja Singh Thakur · Background: Lantmäteriet Topografi 50 and elevation model; land cover: Naturvårdsverket NMD; cloudburst maps: Länsstyrelsen Uppsala and Länsstyrelsen Jönköping. No property lines, owners or addresses are shown.',
+  citeTitle:'Cite this map', copyCite:'Copy citation', copyFail:'Select the text above and copy it',
+  centre:'Centre', whole:'Whole', top10:'Top 10 %', next10:'Next 10 %', next10t:'Next 10 % (thesis weights)', low:'low', high:'high',
+  sort:'Sort', county:'County', all:'All', galNote:'Click a town to open its map. Pictures are drawn as you scroll.', drawing:'Drawing…', noPic:'Picture could not be drawn',
+  sName:'Name', sHaz:'Hazard at candidate sites', sRob:'Robust core', sAuc:'Model AUC', sSize:'Town size',
+  cCounty:'County', cTest:'Model test', cNoTest:'not a test town', cCells:'Cells in town', cSites:'Candidate sites', cellsW:'cells', cMean:'Mean hazard', cSiteHaz:'Hazard at candidate sites',
+  cRobust:'Robust core', ofSites:'% of sites', cPeople:'People at candidate sites', cRank:'Rank by hazard at sites', of:'of', galHaz:'Hazard at sites', galRob:'robust core',
+  cell:'Cell', pri:'Priority', cls1:'Top 10 %', cls2:'Next 10 %', cls3:'Not a candidate site', clsM:'Masked (water, building or road)',
+  hzM:'Hazard (model)', hzO:'Official map', nfc:'Need · feasibility · co-benefit', cert:'Certainty', ppl:'People (estimate)',
+  plain:'In plain words', whyT:'Why the model rates this spot', shapNote:'Red raises, blue lowers the predicted flooded share (SHAP). Coordinates: SWEREF 99 TM.', raises:'raises', lowers:'lowers',
+  pMasked:'This cell is mostly water, building or road, so it is not considered for an open nature-based solution.',
+  pCand:'This is a <b>candidate site ({c})</b> at the current weights.', pNot:'This cell is <b>not a candidate site</b> at the current weights.',
+  pLev:'Compared with the rest of {t}, its need is <b>{n}</b>, its feasibility is <b>{f}</b> and its co-benefit is <b>{c}</b>.',
+  lvH:'high', lvM:'medium', lvL:'low',
+  pHaz:'The model expects about <b>{p} %</b> of its open ground to be under more than 0.1 m of water in a 100-year cloudburst', pOff:' (official map: {p} %)',
+  pRob:'It stays a candidate in <b>{p} %</b> of 300 random weightings: a robust site and a good place to start field checks.',
+  pMid:'It stays a candidate in <b>{p} %</b> of 300 random weightings: fairly robust.',
+  pWeak:'It stays a candidate in only <b>{p} %</b> of 300 random weightings: its rank depends on how the criteria are weighted.',
+  pWhy:'The strongest reason for its hazard is <b>{f}</b> ({v}).', pNear:'The nearest reported flood place, <b>{n}</b>, is {d} away.',
+  quick:['Which candidate sites here are robust and have high hazard?','Which 5 towns have the highest hazard at their candidate sites?','Explain this town in two sentences for a planner.'],
+  q0none:'Certainty was not computed for {t}, so robust sites cannot be listed here.',
+  q0:'In {t}, {n} candidate sites are robust (certainty 0.8 or more) and have a model hazard of 0.30 or more at the current weights. The {m} with the highest priority are outlined in orange; click one to see why it is ranked.',
+  q0zero:'In {t}, no candidate site has both certainty 0.8 or more and a model hazard of 0.30 or more at the current weights.',
+  q1:'Highest mean hazard at the candidate sites:', q1row:'{i}. {t} ({c}): {a} at the sites, {b} in the whole town',
+  q2a:'{t} ({c}) covers {n} cells of 50 m. Its {s} candidate sites ({k} km²) have a mean model hazard of {h}, {r} times the town average of {m}',
+  q2b:', and {p} % of them stay in the top 20 % under almost any weighting', q2c:'The model was tested here as an unseen town (Test {x}) with an AUC of {a}.', q2d:'The model was not tested here, because the town has no official cloudburst map.', q2e:' Real flood places are marked in red.',
+  loading:'Loading {l}… {m} MB', townList:'town list', loadFail:'The town list could not be loaded.',
+  sheetFig:'Key figures', sheetTop:'Top 10 candidate sites (current weights)', sheetE:'E (SWEREF 99 TM)', sheetN:'N', sheetRead:'How to use this sheet',
+  sheetReadT:'Candidate sites are a screening result: start field checks at the robust sites with high hazard, and check drainage pipes, ownership and ground conditions on site. The model ranks cloudburst hazard; it does not forecast water depth.',
+  sheetSrc:'Source',
+ },
+ sv: {
+  title:'Skyfallskarta för prioritering',
+  subtitle:'Var naturbaserade dagvattenlösningar bör placeras först i 68 svenska tätorter: skyfallsfara från en maskininlärningsmodell, prioritet, säkerhet och skälen bakom varje ruta på 50 m.',
+  methodBtn:'Metod och validering', allBtn:'Alla tätorter', back:'Tillbaka till kartan', town:'Tätort', floodTag:' · översvämningsplatser',
+  printBtn:'Skriv ut tätortsblad', printNote:'Utskrift fungerar på den publika webbplatsen, inte inne i Claude.',
+  fpTitle:'Verkliga översvämningsplatser i tätorten', fpClick:'Klicka på en plats för att zooma dit.', fpBox:'Verkliga översvämningsplatser', fpNone:'(inga registrerade här)', rdBox:'Gator och järnvägar', fpOne:'Verklig översvämningsplats',
+  srcDal:'Källa: Länsstyrelsen Dalarna (2022), översvämningen 17–18 augusti 2021.', srcJkp:'Källa: Länsstyrelsen Jönköping (2025), översvämningen 10 juli 2024.',
+  sitesTitle:'Kandidatplatser i tätorten', sitesIntro:'Rangordnade efter prioritet med nuvarande vikter. Klicka på en rad för att zooma dit och se varför platsen rankas.',
+  robOnly:'Bara robusta platser (säkerhet 0,8 eller mer)', colClass:'Klass', colHaz:'Fara', colCert:'Säkerhet', colPeople:'Invånare',
+  moreSites:'Visa 25 till', csvBtn:'Ladda ner CSV', copyCsv:'Kopiera tabell', copied:'Kopierad',
+  csvNote:'CSV-filen innehåller alla kandidatplatser med SWEREF 99 TM-koordinater för rutans mittpunkt, klar att läsa in i kommunens GIS.',
+  siteCount:'Visar {a} av {b} kandidatplatser.', noSites:'Ingen kandidatplats matchar.',
+  layerTitle:'Kartlager', cmpTitle:'Jämför (svep)', off:'Av', cmpHelp:'Dra den vita linjen på kartan: vänster = lagret ovan, höger = detta lager.',
+  wTitle:'Vad händer om vikterna ändras?', wLabel:'Behov × genomförbarhet mot mervärde (w)', hsLabel:'Farans andel av behovet', iwTitle:'Vikt för varje indikator',
+  reset:'Tillbaka till uppsatsens vikter', keptBase:'Uppsatsens vikter. Flytta ett reglage för att se hur många kandidatplatser som finns kvar.', kept:'<b>{p} %</b> av uppsatsens kandidatplatser finns kvar bland de bästa 20 %',
+  gPress:'Behov: tryck', gFeas:'Genomförbarhet', gCo:'Mervärde',
+  qTitle:'Snabba frågor', qIntro:'Besvaras med kartans egna data för tätorten som visas.', ask:'Fråga', askPh:'Eller skriv en egen fråga (fungerar inne i Claude)',
+  readTitle:'Så läser du kartan', readText:'Varje ruta är en planeringsruta på 50 m. Blått visar var maskininlärningsmodellen bedömer att vatten samlas vid skyfall; grönt visar kandidatplatser för naturbaserade lösningar. Kartan är ett screeningverktyg, inte en projektering: den ser inte dagvattenledningar, och varje plats behöver kontrolleras på plats.',
+  footer:'Masteruppsats MI4002, Högskolan Dalarna · Fatima Farasat och Pooja Singh Thakur · Bakgrund: Lantmäteriet Topografi 50 och höjdmodell; marktäcke: Naturvårdsverket NMD; skyfallskarteringar: Länsstyrelsen Uppsala och Länsstyrelsen Jönköping. Inga fastighetsgränser, ägare eller adresser visas.',
+  citeTitle:'Citera kartan', copyCite:'Kopiera referens', copyFail:'Markera texten ovan och kopiera den',
+  centre:'Centrum', whole:'Hela', top10:'Bästa 10 %', next10:'Nästa 10 %', next10t:'Nästa 10 % (uppsatsens vikter)', low:'låg', high:'hög',
+  sort:'Sortera', county:'Län', all:'Alla', galNote:'Klicka på en tätort för att öppna dess karta. Bilderna ritas när du skrollar.', drawing:'Ritar…', noPic:'Bilden kunde inte ritas',
+  sName:'Namn', sHaz:'Fara vid kandidatplatser', sRob:'Robust kärna', sAuc:'Modellens AUC', sSize:'Tätortens storlek',
+  cCounty:'Län', cTest:'Modelltest', cNoTest:'ingen testort', cCells:'Rutor i tätorten', cSites:'Kandidatplatser', cellsW:'rutor', cMean:'Medelfara', cSiteHaz:'Fara vid kandidatplatser',
+  cRobust:'Robust kärna', ofSites:'% av platserna', cPeople:'Invånare vid kandidatplatser', cRank:'Rang efter fara vid platserna', of:'av', galHaz:'Fara vid platserna', galRob:'robust kärna',
+  cell:'Ruta', pri:'Prioritet', cls1:'Bästa 10 %', cls2:'Nästa 10 %', cls3:'Ingen kandidatplats', clsM:'Utesluten (vatten, byggnad eller väg)',
+  hzM:'Fara (modell)', hzO:'Officiell karta', nfc:'Behov · genomförbarhet · mervärde', cert:'Säkerhet', ppl:'Invånare (uppskattning)',
+  plain:'Med enkla ord', whyT:'Varför modellen bedömer platsen så', shapNote:'Rött höjer, blått sänker den förutsagda översvämmade andelen (SHAP). Koordinater: SWEREF 99 TM.', raises:'höjer', lowers:'sänker',
+  pMasked:'Rutan består mest av vatten, byggnad eller väg och prövas därför inte för en öppen naturbaserad lösning.',
+  pCand:'Detta är en <b>kandidatplats ({c})</b> med nuvarande vikter.', pNot:'Rutan är <b>ingen kandidatplats</b> med nuvarande vikter.',
+  pLev:'Jämfört med resten av {t} är behovet <b>{n}</b>, genomförbarheten <b>{f}</b> och mervärdet <b>{c}</b>.',
+  lvH:'högt', lvM:'medel', lvL:'lågt',
+  pHaz:'Modellen bedömer att ungefär <b>{p} %</b> av rutans öppna mark får mer än 0,1 m vatten vid ett 100-årsskyfall', pOff:' (officiell karta: {p} %)',
+  pRob:'Platsen är kandidat i <b>{p} %</b> av 300 slumpade viktningar: en robust plats och ett bra ställe att börja fältkontrollerna.',
+  pMid:'Platsen är kandidat i <b>{p} %</b> av 300 slumpade viktningar: ganska robust.',
+  pWeak:'Platsen är kandidat i bara <b>{p} %</b> av 300 slumpade viktningar: dess rang beror på hur kriterierna viktas.',
+  pWhy:'Det starkaste skälet till faran är <b>{f}</b> ({v}).', pNear:'Närmaste rapporterade översvämningsplats, <b>{n}</b>, ligger {d} bort.',
+  quick:['Vilka kandidatplatser här är robusta och har hög fara?','Vilka 5 tätorter har högst fara vid sina kandidatplatser?','Beskriv tätorten i två meningar för en planerare.'],
+  q0none:'Säkerheten beräknades inte för {t}, så robusta platser kan inte listas här.',
+  q0:'I {t} är {n} kandidatplatser robusta (säkerhet 0,8 eller mer) och har en modellfara på 0,30 eller mer med nuvarande vikter. De {m} med högst prioritet är markerade i orange; klicka på en för att se varför den rankas.',
+  q0zero:'I {t} finns ingen kandidatplats som både har säkerhet 0,8 eller mer och modellfara 0,30 eller mer med nuvarande vikter.',
+  q1:'Högst medelfara vid kandidatplatserna:', q1row:'{i}. {t} ({c}): {a} vid platserna, {b} i hela tätorten',
+  q2a:'{t} ({c}) omfattar {n} rutor på 50 m. Dess {s} kandidatplatser ({k} km²) har en genomsnittlig modellfara på {h}, {r} gånger tätortens medel på {m}',
+  q2b:', och {p} % av dem stannar bland de bästa 20 % med nästan vilken viktning som helst', q2c:'Modellen testades här som en okänd tätort (test {x}) med AUC {a}.', q2d:'Modellen testades inte här, eftersom tätorten saknar officiell skyfallskartering.', q2e:' Verkliga översvämningsplatser är markerade i rött.',
+  loading:'Laddar {l}… {m} MB', townList:'tätortslistan', loadFail:'Tätortslistan kunde inte laddas.',
+  sheetFig:'Nyckeltal', sheetTop:'De 10 högst prioriterade kandidatplatserna (nuvarande vikter)', sheetE:'E (SWEREF 99 TM)', sheetN:'N', sheetRead:'Så använder du bladet',
+  sheetReadT:'Kandidatplatserna är ett screeningresultat: börja fältkontrollerna vid de robusta platserna med hög fara, och kontrollera dagvattenledningar, ägarförhållanden och markförhållanden på plats. Modellen rangordnar skyfallsfara; den förutsäger inte vattendjup.',
+  sheetSrc:'Källa',
+ }};
+let lang = 'en';
+try { const s = localStorage.getItem('cbm-lang'); lang = s || (navigator.language || '').toLowerCase().startsWith('sv') ? (s || 'sv') : 'en'; } catch {}
+const tr = (k, v = {}) => String(TX[lang][k] ?? TX.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
+const loc = () => lang === 'sv' ? 'sv-SE' : 'en';
+function fmt(v, d = 2) { if (isNaN(v)) return '–'; const s = v.toFixed(d); return lang === 'sv' ? s.replace('.', ',') : s; }
+const int = v => v == null ? '–' : Number(v).toLocaleString(loc());
+
 const GROUPS = {pressure:['imperviousness','effective_runoff','building_density','road_density','road_pollution'],
   feasibility:['slope','soil_class','open_space','distance_to_water'],
   co:['population','population_change','green_access_gap','habitat_connectivity']};
-const NICE = {imperviousness:'Imperviousness',effective_runoff:'Effective runoff',building_density:'Building density',road_density:'Road density',road_pollution:'Road pollution',slope:'Slope (flatter)',soil_class:'Soil (sandier)',open_space:'Open space',distance_to_water:'Distance to water',population:'Population',population_change:'Population change',green_access_gap:'Green-access gap',habitat_connectivity:'Habitat connectivity'};
+const NICE = {en:{imperviousness:'Imperviousness',effective_runoff:'Effective runoff',building_density:'Building density',road_density:'Road density',road_pollution:'Road pollution',slope:'Slope (flatter)',soil_class:'Soil (more permeable)',open_space:'Open space',distance_to_water:'Distance to water',population:'Population',population_change:'Population change',green_access_gap:'Green-access gap',habitat_connectivity:'Habitat connectivity'},
+  sv:{imperviousness:'Hårdgjord yta',effective_runoff:'Effektiv avrinning',building_density:'Byggnadstäthet',road_density:'Vägtäthet',road_pollution:'Vägföroreningar',slope:'Lutning (flackare)',soil_class:'Jord (mer genomsläpplig)',open_space:'Öppen yta',distance_to_water:'Avstånd till vatten',population:'Befolkning',population_change:'Befolkningsförändring',green_access_gap:'Brist på närhet till grönområde',habitat_connectivity:'Ekologiska samband'}};
+const FEAT_SV = ['Lutning (medel)','Lutning (variation)','Höjd mot 150 m runtom','Höjd mot 500 m runtom','Andel lågpunkt (>0,1 m)','Lågpunktsdjup (medel)','Lågpunktsdjup (max)','Tillrinningsområde (max, log)','Tillrinningsområde (medel, log)','Fuktighetsindex (medel)','Fuktighetsindex (max)','Avstånd till flödesväg','Hårdgjord yta','Byggnader','Vägar','Vatten','Öppen mark','Skog','Jordens infiltrationsklass','Andel lera/berg'];
+const feat = f => lang === 'sv' ? FEAT_SV[f] : META.features[f];
 const BLUES = [[247,251,255],[198,219,239],[107,174,214],[33,113,181],[8,48,107]];
 const PURP = [[242,240,247],[188,189,220],[128,125,186],[84,39,143]];
 const TEAL = [[240,249,232],[168,221,181],[67,162,202],[8,64,129]];
 const LAYERS = [
-  {k:'ai',name:'Hazard (machine learning)',ramp:BLUES,note:'flooded share'},
-  {k:'off',name:'Official cloudburst map',ramp:BLUES,note:'flooded share'},
-  {k:'prio',name:'Priority (live)',note:'top 20 %'},
-  {k:'cert',name:'Certainty of sites',ramp:PURP,note:'0–1'},
-  {k:'N',name:'Need',ramp:TEAL,note:'0–1'},
-  {k:'F',name:'Feasibility',ramp:TEAL,note:'0–1'},
-  {k:'C',name:'Co-benefit',ramp:TEAL,note:'0–1'}];
+  {k:'ai', ramp:BLUES, n:{en:'Hazard (machine learning)',sv:'Fara (maskininlärning)'}, note:{en:'flooded share',sv:'översvämmad andel'},
+   m:{en:"Share of the cell's open ground that the model expects to be under more than 0.1 m of water in a 100-year cloudburst (0–1).",sv:'Andel av rutans öppna mark som modellen bedömer får mer än 0,1 m vatten vid ett 100-årsskyfall (0–1).'}},
+  {k:'off', ramp:BLUES, n:{en:'Official cloudburst map',sv:'Officiell skyfallskartering'}, note:{en:'flooded share',sv:'översvämmad andel'},
+   m:{en:"The same share in the county's official hydraulic cloudburst map. Compare it with the model using the swipe.",sv:'Samma andel enligt länets officiella hydrauliska skyfallskartering. Jämför med modellen med svepet.'}},
+  {k:'prio', n:{en:'Priority (live)',sv:'Prioritet (live)'}, note:{en:'top 20 %',sv:'bästa 20 %'},
+   m:{en:'Candidate sites: the 20 % of buildable cells with the highest priority score at the current weights; priority = w × need × feasibility + (1 − w) × co-benefit.',sv:'Kandidatplatser: de 20 % byggbara rutor som har högst prioritetspoäng med nuvarande vikter; prioritet = w × behov × genomförbarhet + (1 − w) × mervärde.'}},
+  {k:'cert', ramp:PURP, n:{en:'Certainty of sites',sv:'Platsernas säkerhet'}, note:{en:'0–1',sv:'0–1'},
+   m:{en:'Share of 300 random weight sets in which a candidate site stays in the top 20 %. 0.8 or more = robust core.',sv:'Andel av 300 slumpade viktuppsättningar där platsen stannar bland de bästa 20 %. 0,8 eller mer = robust kärna.'}},
+  {k:'N', ramp:TEAL, n:{en:'Need',sv:'Behov'}, note:{en:'0–1',sv:'0–1'},
+   m:{en:'Need: model hazard and built-up pressure (sealed surface, effective runoff, buildings, roads, road pollution), scaled 0–1 within the town.',sv:'Behov: modellens fara och tryck från bebyggelse (hårdgjord yta, effektiv avrinning, byggnader, vägar, vägföroreningar), skalat 0–1 inom tätorten.'}},
+  {k:'F', ramp:TEAL, n:{en:'Feasibility',sv:'Genomförbarhet'}, note:{en:'0–1',sv:'0–1'},
+   m:{en:'Feasibility: flat ground, permeable soil, open space and distance to water, scaled 0–1 within the town.',sv:'Genomförbarhet: flack mark, genomsläpplig jord, öppen yta och avstånd till vatten, skalat 0–1 inom tätorten.'}},
+  {k:'C', ramp:TEAL, n:{en:'Co-benefit',sv:'Mervärde'}, note:{en:'0–1',sv:'0–1'},
+   m:{en:'Co-benefit: residents, population growth, lack of nearby green space and habitat links, scaled 0–1 within the town.',sv:'Mervärde: invånare, befolkningsökning, brist på närliggande grönområde och ekologiska samband, skalat 0–1 inom tätorten.'}}];
+const lname = k => LAYERS.find(l => l.k === k).n[lang];
 const ramp = (st, t) => { t = Math.max(0, Math.min(1, t)) * (st.length - 1); const i = Math.min(st.length - 2, Math.floor(t)), f = t - i;
   return st[i].map((v, j) => Math.round(v + (st[i + 1][j] - v) * f)); };
 const grad = st => `linear-gradient(90deg,${st.map(c => `rgb(${c})`).join(',')})`;
 
-let META = null, T = null, view = {k: 4, ox: 0, oy: 0}, layer = 'ai', cmp = '', swipe = 0.5, sel = -1, hi = new Set();
+let META = null, T = null, view = {k: 4, ox: 0, oy: 0}, layer = 'ai', cmp = '', swipe = 0.5, sel = -1, hi = new Set(), shown = 25;
 const W8 = {}; Object.values(GROUPS).flat().forEach(c => W8[c] = 1);
 const cache = {};
 const cv = $('cv'), ctx = cv.getContext('2d'), wrap = $('wrap');
+const FLOOD = new Set(['Borlänge', 'Jönköping', 'Habo']);
 
 async function getJSON(url, label) {
-  const r = await fetch(url); const rd = r.body.getReader(); let got = 0, parts = [];
+  const r = await fetch(url); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(); let got = 0, parts = [];
   for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
-    $('load').textContent = `Loading ${label}… ${(got / 1e6).toFixed(1)} MB`; }
+    $('load').textContent = tr('loading', {l: label, m: fmt(got / 1e6, 1)}); }
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }
-
 function pctl(arr, p) { const a = Float32Array.from(arr).sort(); if (!a.length) return NaN;
   const x = (a.length - 1) * p / 100, i = Math.floor(x); return a[i] + (a[Math.min(i + 1, a.length - 1)] - a[i]) * (x - i); }
 function rescale(x, keep) { const v = []; for (let i = 0; i < x.length; i++) if (keep[i] && !isNaN(x[i])) v.push(x[i]);
@@ -191,7 +359,7 @@ async function loadTown(id) {
     t.layer2 = document.createElement('canvas'); t.layer2.width = d.w; t.layer2.height = d.h;
     cache[id] = t;
   }
-  T = cache[id]; T.id = id; $('load').textContent = '';
+  T = cache[id]; T.id = id; $('load').textContent = ''; shown = 25;
   compute(true); sel = -1; hi = new Set(); $('cell').hidden = true; fit(); card(); paint();
 }
 
@@ -206,13 +374,15 @@ function compute(base) {
   const v = []; for (let i = 0; i < n; i++) if (keep[i]) v.push(P[i]);
   const q90 = pctl(v, 90), q80 = pctl(v, 80), cls = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (keep[i]) cls[i] = P[i] >= q90 ? 1 : P[i] >= q80 ? 2 : 3;
-  Object.assign(T, {N, F, C, P, cls});
+  // terciles of need, feasibility and co-benefit among buildable cells, for the plain-language report
+  const tq = A => { const a = []; for (let i = 0; i < n; i++) if (keep[i]) a.push(A[i]); return [pctl(a, 33.3), pctl(a, 66.7)]; };
+  Object.assign(T, {N, F, C, P, cls, tN: tq(N), tF: tq(F), tC: tq(C)});
   if (base) T.base = cls.slice();
   let a = 0, b = 0; for (let i = 0; i < n; i++) if (T.base[i] && T.base[i] < 3) { b++; if (cls[i] < 3) a++; }
-  T.kept = b ? a / b : 1;
-  $('kept').innerHTML = base || T.kept === 1 ? '<span style="color:var(--mute)">Thesis weights. Move a slider to see how many candidate sites stay.</span>'
-    : `<b>${Math.round(T.kept * 100)} %</b> of the thesis candidate sites stay in the top 20 %`;
+  T.kept = b ? a / b : 1; showKept(base);
+  sitesList();
 }
+function showKept(base) { $('kept').innerHTML = base || !T || T.kept === 1 ? `<span style="color:var(--mute)">${esc(tr('keptBase'))}</span>` : tr('kept', {p: Math.round(T.kept * 100)}); }
 
 function value(k, i) {
   switch (k) { case 'ai': return T.ai[i]; case 'off': return T.off[i]; case 'cert': return (T.cls0.some(x => x) ? T.cls0[i] && T.cls0[i] < 3 : T.base[i] && T.base[i] < 3) ? T.cert[i] : NaN;
@@ -229,7 +399,7 @@ function draw(k, cnv) {
 
 function paint() {
   if (!T) return; const r = wrap.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height); ctx.imageSmoothingEnabled = false;
   const d = T.meta, {k, ox, oy} = view, Wd = d.w * k, Hd = d.h * k;
   draw(layer, T.layer); if (cmp) draw(cmp, T.layer2);
@@ -241,60 +411,127 @@ function paint() {
     ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1.5, 0, 3, r.height); ctx.beginPath(); ctx.arc(sx, r.height / 2, 14, 0, 7); ctx.fill();
     ctx.fillStyle = '#333'; ctx.font = '600 12px Inter'; ctx.textAlign = 'center'; ctx.fillText('⇆', sx, r.height / 2 + 4);
     ctx.font = '600 12px Inter'; ctx.textAlign = 'left';
-    for (const [t, x] of [[LAYERS.find(l => l.k === layer).name, 12], [LAYERS.find(l => l.k === cmp).name, sx + 12]]) {
+    for (const [t, x] of [[lname(layer), 12], [lname(cmp), sx + 12]]) {
       ctx.fillStyle = '#fffd'; const tw = ctx.measureText(t).width; ctx.fillRect(x - 4, r.height - 30, tw + 8, 20); ctx.fillStyle = '#222'; ctx.fillText(t, x, r.height - 15); } }
   ctx.lineWidth = 2;
   for (const j of hi) { const c = T.idx[j] % d.w, rr = Math.floor(T.idx[j] / d.w); ctx.strokeStyle = '#f5a623'; ctx.strokeRect(ox + c * k, oy + rr * k, k, k); }
   if (sel >= 0) { const c = T.idx[sel] % d.w, rr = Math.floor(T.idx[sel] / d.w); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(ox + c * k - 1, oy + rr * k - 1, k + 2, k + 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(ox + c * k - 1, oy + rr * k - 1, k + 2, k + 2); }
-  if ($('fp').checked) { ctx.font = '600 12px Inter'; ctx.textAlign = 'left';
-    d.places.forEach((p, n) => { const x = ox + p.c * k, y = oy + p.r * k; ctx.strokeStyle = '#d1242f'; ctx.lineWidth = 2;
+  if ($('fp').checked) { ctx.font = '600 12px Inter'; ctx.textAlign = 'left'; const used = [];
+    (d.places || []).forEach((p, n) => { const x = ox + p.c * k, y = oy + p.r * k; ctx.strokeStyle = '#d1242f'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, Math.max(6, p.rad * k), 0, 7); ctx.stroke();
       const lab = d.places.length > 4 && k < 6 ? String(n + 1) : p.name; ctx.fillStyle = '#fffe'; const tw = ctx.measureText(lab).width;
-      const lx = x + Math.max(6, p.rad * k) + 4; ctx.fillRect(lx - 2, y - 9, tw + 4, 16); ctx.fillStyle = '#d1242f'; ctx.fillText(lab, lx, y + 3); }); }
-  // scale bar: 1 km
-  ctx.fillStyle = '#111'; const km = 20 * k; ctx.fillRect(14, r.height - 46, km, 4); ctx.font = '12px Inter'; ctx.fillText('1 km', 14, r.height - 52);
+      const lx = x + Math.max(6, p.rad * k) + 4; let ly = y;
+      while (used.some(u => lx < u[0] + u[2] && lx + tw > u[0] && ly - 9 < u[1] + 18 && ly + 9 > u[1])) ly += 18;   // move a label down if it would cover another
+      used.push([lx, ly, tw]); ctx.fillRect(lx - 2, ly - 9, tw + 4, 16); ctx.fillStyle = '#d1242f'; ctx.fillText(lab, lx, ly + 3); }); }
+  // scale bar: 1 km = 20 cells
+  ctx.fillStyle = '#fffd'; ctx.fillRect(8, r.height - 66, Math.max(60, 20 * k) + 12, 28); ctx.fillStyle = '#111'; const km = 20 * k;
+  ctx.fillRect(14, r.height - 46, km, 4); ctx.font = '12px Inter'; ctx.textAlign = 'left'; ctx.fillText('1 km', 14, r.height - 52);
 }
 
-function fit() { const r = wrap.getBoundingClientRect(), d = T.meta; const k = Math.min(r.width / d.w, r.height / d.h) * 0.94;
-  view = {k, ox: (r.width - d.w * k) / 2, oy: (r.height - d.h * k) / 2}; }
+// fit: 'centre' frames the dense middle of the town and fills the panel; 'whole' shows the full town with its 1 km border
+function fit(mode = 'centre') { const r = wrap.getBoundingClientRect(), d = T.meta;
+  let c0 = 0, c1 = d.w, r0 = 0, r1 = d.h;
+  if (mode === 'centre' && T.n > 50) { const cs = new Float32Array(T.n), rs = new Float32Array(T.n);
+    T.idx.forEach((v, j) => { cs[j] = v % d.w; rs[j] = Math.floor(v / d.w); });
+    c0 = pctl(cs, 10); c1 = pctl(cs, 90) + 1; r0 = pctl(rs, 10); r1 = pctl(rs, 90) + 1;
+    const pad = 0.12 * Math.max(c1 - c0, r1 - r0); c0 -= pad; c1 += pad; r0 -= pad; r1 += pad;
+    const want = r.width / r.height;
+    let w = c1 - c0, h = r1 - r0; if (w / h < want) w = h * want; else h = w / want;
+    const bh = h; if (w > d.w) { w = d.w; h = w / want; }                          // fill the width; pan for the rest
+    if (h < 0.7 * bh) { h = 0.7 * bh; w = h * want; }                               // but never crop more than 30 % of the town centre
+    // place the frame where most town cells are (the centre, not a long outer arm)
+    const B = 8, gw = Math.ceil(d.w / B), gh = Math.ceil(d.h / B), I = new Float64Array((gw + 1) * (gh + 1));
+    const cnt = new Float64Array(gw * gh); for (const v of T.idx) cnt[Math.floor(Math.floor(v / d.w) / B) * gw + Math.floor((v % d.w) / B)]++;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) I[(y + 1) * (gw + 1) + x + 1] = cnt[y * gw + x] + I[y * (gw + 1) + x + 1] + I[(y + 1) * (gw + 1) + x] - I[y * (gw + 1) + x];
+    const ww = Math.min(gw, Math.max(1, Math.round(w / B))), wh = Math.min(gh, Math.max(1, Math.round(h / B)));
+    let best = -1, bx = 0, by = 0;
+    for (let y = 0; y + wh <= gh; y++) for (let x = 0; x + ww <= gw; x++) {
+      const sum = I[(y + wh) * (gw + 1) + x + ww] - I[y * (gw + 1) + x + ww] - I[(y + wh) * (gw + 1) + x] + I[y * (gw + 1) + x];
+      if (sum > best) { best = sum; bx = x; by = y; } }
+    const fx = (bx + ww / 2) * B, fy = (by + wh / 2) * B;
+    c0 = fx - w / 2; c1 = fx + w / 2; r0 = fy - h / 2; r1 = fy + h / 2; }
+  const k = Math.min(r.width / (c1 - c0), r.height / (r1 - r0)) * (mode === 'centre' ? 1 : 0.94);
+  view = {k, ox: r.width / 2 - (c0 + c1) / 2 * k, oy: r.height / 2 - (r0 + r1) / 2 * k}; }
 function zoom(f, cx, cy) { const r = wrap.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2;
   const k = Math.max(0.5, Math.min(60, view.k * f)); view.ox = cx - (cx - view.ox) * k / view.k; view.oy = cy - (cy - view.oy) * k / view.k; view.k = k; paint(); }
+function goTo(c, r, kmin = 7) { const R = wrap.getBoundingClientRect(), k = Math.max(view.k, kmin); view = {k, ox: R.width / 2 - c * k, oy: R.height / 2 - r * k}; }
 
-function fmt(v, d = 2) { return isNaN(v) ? '–' : v.toFixed(d); }
+function townRows(t) {
+  const rows = [[tr('cCounty'), t.county || '–'], [tr('cTest'), t.auc ? `AUC ${fmt(t.auc)} (Test ${t.test})` : tr('cNoTest')],
+    [tr('cCells'), int(t.cells)], [tr('cSites'), t.top20 != null ? `${int(t.top20)} ${tr('cellsW')} · ${fmt(t.top20_km2)} km²` : '–'],
+    [tr('cMean'), fmt(t.hazard)], [tr('cSiteHaz'), fmt(t.top20_hazard)],
+    [tr('cRobust'), t.robust != null ? `${Math.round(t.robust * 100)} ${tr('ofSites')}` : '–'], [tr('cPeople'), int(t.people)]];
+  const ranked = META.towns.filter(x => x.top20_hazard != null).sort((a, b) => b.top20_hazard - a.top20_hazard), rank = ranked.findIndex(x => x.id === t.id);
+  if (rank >= 0) rows.push([tr('cRank'), `${rank + 1} ${tr('of')} ${ranked.length}`]);
+  return rows;
+}
 function card() {
   const t = META.towns.find(x => x.id === T.id); $('cardTitle').textContent = t.name;
-  const rows = [['County', t.county || '–'], ['Model test', t.auc ? `AUC ${t.auc.toFixed(2)} (Test ${t.test})` : 'not a test town'],
-    ['Cells in town', t.cells.toLocaleString('en')], ['Candidate sites', t.top20 != null ? `${t.top20.toLocaleString('en')} cells · ${t.top20_km2} km²` : '–'],
-    ['Mean hazard', fmt(t.hazard)], ['Hazard at candidate sites', fmt(t.top20_hazard)],
-    ['Robust core', t.robust != null ? `${Math.round(t.robust * 100)} % of sites` : '–'], ['People at candidate sites', t.people != null ? t.people.toLocaleString('en') : '–']];
-  const rank = [...META.towns].filter(x => x.top20_hazard != null).sort((a, b) => b.top20_hazard - a.top20_hazard).findIndex(x => x.id === t.id);
-  if (rank >= 0) rows.push(['Rank by hazard at sites', `${rank + 1} of ${META.towns.filter(x => x.top20_hazard != null).length}`]);
-  $('kv').innerHTML = rows.map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('');
-  [...$('layers').querySelectorAll('input')].forEach(i => { if (i.value === 'off') { i.disabled = !T.hasOff; i.parentElement.querySelector('small').textContent = T.hasOff ? 'flooded share' : 'no map here'; } });
+  $('kv').innerHTML = townRows(t).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('');
+  [...$('layers').querySelectorAll('input')].forEach(i => { if (i.value === 'off') { i.disabled = !T.hasOff; i.parentElement.querySelector('small').textContent = T.hasOff ? LAYERS[1].note[lang] : (lang === 'sv' ? 'ingen karta här' : 'no map here'); } });
   if (layer === 'off' && !T.hasOff) setLayer('ai');
   const pl = T.meta.places || [];
-  $('fp').disabled = !pl.length; $('fpNote').textContent = pl.length ? '' : '(none recorded here)';
+  $('fp').disabled = !pl.length; $('fpNote').textContent = pl.length ? '' : tr('fpNone');
   $('fpSec').hidden = !pl.length;
   $('fpList').innerHTML = pl.map((p, n) => `<button data-n="${n}">${n + 1} ${esc(p.name)}</button>`).join('');
-  $('fpSrc').textContent = !pl.length ? '' : T.id === 'borlaenge' ? 'Source: Länsstyrelsen Dalarna (2022), flood of 17–18 August 2021.' : 'Source: Länsstyrelsen Jönköping (2025), flood of 10 July 2024.';
+  $('fpSrc').textContent = !pl.length ? '' : T.id === 'borlaenge' ? tr('srcDal') : tr('srcJkp');
 }
 
+// ---- candidate-site list -------------------------------------------------------
+function cellXY(j) { const d = T.meta, c = T.idx[j] % d.w, r = Math.floor(T.idx[j] / d.w); return [Math.round(d.x0 + (c + 0.5) * d.cell), Math.round(d.y0 - (r + 0.5) * d.cell), c, r]; }
+function siteIds(robust = $('robOnly').checked) {
+  const out = []; for (let j = 0; j < T.n; j++) if (T.cls[j] && T.cls[j] < 3 && (!robust || T.cert[j] >= 0.8)) out.push(j);
+  return out.sort((a, b) => T.P[b] - T.P[a]);
+}
+const clsName = c => c === 1 ? tr('cls1') : c === 2 ? tr('cls2') : tr('cls3');
+function sitesList() {
+  if (!T) return; const ids = siteIds(), view_ = ids.slice(0, shown);
+  $('siteRows').innerHTML = view_.length ? view_.map((j, i) => `<tr data-j="${j}"${j === sel ? ' class="on"' : ''}><td>${i + 1}</td><td><i class="dot" style="background:${T.cls[j] === 1 ? 'rgb(26,127,55)' : 'rgb(124,201,138)'}"></i>${T.cls[j] === 1 ? '10' : '20'}</td><td>${fmt(T.ai[j])}</td><td>${fmt(T.cert[j])}</td><td>${esc(T.pop[j])}</td></tr>`).join('')
+    : `<tr><td colspan="5" style="text-align:left">${esc(tr('noSites'))}</td></tr>`;
+  $('siteCount').textContent = tr('siteCount', {a: int(view_.length), b: int(ids.length)});
+  $('moreSites').hidden = shown >= ids.length;
+}
+function csvText() {
+  const ids = siteIds(false), t = META.towns.find(x => x.id === T.id);
+  const head = ['rank', 'town', 'class', 'easting_sweref99tm', 'northing_sweref99tm', 'hazard_model', 'flooded_share_official_map', 'certainty', 'need', 'feasibility', 'co_benefit', 'priority_score', 'people_estimate'];
+  const rows = ids.map((j, i) => { const [x, y] = cellXY(j); const n = v => isNaN(v) ? '' : v.toFixed(3);
+    return [i + 1, t.name, T.cls[j] === 1 ? 'top 10 %' : 'next 10 %', x, y, n(T.ai[j]), n(T.off[j]), n(T.cert[j]), n(T.N[j]), n(T.F[j]), n(T.C[j]), n(T.P[j]), T.pop[j]].join(','); });
+  return `# Candidate sites for nature-based stormwater solutions, ${t.name}. Weights: w=${$('w').value}, hazard share=${$('hs').value}. Cell size 50 m; coordinates = cell centre (EPSG:3006). Source: Farasat & Singh Thakur (2026), ${location.href.split('#')[0]}\n` + head.join(',') + '\n' + rows.join('\n') + '\n';
+}
+
+// ---- cell report ---------------------------------------------------------------------
+function level(v, q) { return v >= q[1] ? tr('lvH') : v >= q[0] ? tr('lvM') : tr('lvL'); }
+function dist(m) { return m >= 1000 ? `${fmt(m / 1000, 1)} km` : `${Math.round(m / 10) * 10} m`; }
 function showCell(j) {
-  sel = j; const d = T.meta, c = T.idx[j] % d.w, r = Math.floor(T.idx[j] / d.w);
-  const x = Math.round(d.x0 + (c + 0.5) * d.cell), y = Math.round(d.y0 - (r + 0.5) * d.cell);
-  const cl = T.mask[j] ? (T.cls[j] === 1 ? 'Top 10 %' : T.cls[j] === 2 ? 'Next 10 %' : 'Not a candidate site') : 'Masked (water, building or road)';
+  sel = j; const t = META.towns.find(x => x.id === T.id), [x, y, c, r] = cellXY(j);
+  const cl = T.mask[j] ? clsName(T.cls[j]) : tr('clsM');
   const why = (T.why[j] || []).map(([f, s, v]) => { const wdt = Math.min(100, Math.abs(s) / 0.15 * 100);
-    return `<span>${esc(META.features[f])} = ${esc(v)}</span><span title="${s > 0 ? 'raises' : 'lowers'} the predicted share by ${Math.abs(s).toFixed(3)}"><i class="bar" style="display:block;width:${wdt}%;background:${s > 0 ? '#d1242f' : '#2f7fd6'}"></i></span>`; }).join('');
-  $('cell').innerHTML = `<h2><span>Cell ${x}, ${y}</span><button id="cx" aria-label="Close">×</button></h2>
-   <div class="kv"><span>Priority</span><b>${cl}</b><span>Hazard (model)</span><b>${fmt(T.ai[j])}</b><span>Official map</span><b>${fmt(T.off[j])}</b>
-   <span>Need · feasibility · co-benefit</span><b>${fmt(T.N[j])} · ${fmt(T.F[j])} · ${fmt(T.C[j])}</b><span>Certainty</span><b>${fmt(T.cert[j])}</b><span>People (estimate)</span><b>${esc(T.pop[j])}</b></div>
-   ${why ? `<p style="margin:10px 0 0;font-weight:600">Why the model rates this spot</p><div class="why">${why}</div><p style="font-size:12px;color:var(--mute);margin:6px 0 0">Red raises, blue lowers the predicted flooded share (SHAP). Coordinates: SWEREF 99 TM.</p>` : ''}`;
-  $('cell').hidden = false; $('cx').onclick = () => { $('cell').hidden = true; sel = -1; paint(); }; paint();
+    return `<span>${esc(feat(f))} = ${esc(lang === 'sv' ? String(v).replace('.', ',') : v)}</span><span title="${esc(s > 0 ? tr('raises') : tr('lowers'))} ${Math.abs(s).toFixed(3)}"><i class="bar" style="display:block;width:${wdt}%;background:${s > 0 ? '#d1242f' : '#2f7fd6'}"></i></span>`; }).join('');
+  const P = [];
+  if (!T.mask[j]) P.push(tr('pMasked'));
+  else {
+    P.push(T.cls[j] < 3 ? tr('pCand', {c: esc(clsName(T.cls[j]))}) : tr('pNot'));
+    P.push(tr('pLev', {t: esc(t.name), n: level(T.N[j], T.tN), f: level(T.F[j], T.tF), c: level(T.C[j], T.tC)}));
+  }
+  if (!isNaN(T.ai[j])) P.push(tr('pHaz', {p: Math.round(T.ai[j] * 100)}) + (isNaN(T.off[j]) ? '' : tr('pOff', {p: Math.round(T.off[j] * 100)})) + '.');
+  const top = (T.why[j] || []).filter(w => w[1] > 0).sort((a, b) => b[1] - a[1])[0];
+  if (top) P.push(tr('pWhy', {f: esc(feat(top[0])), v: esc(lang === 'sv' ? String(top[2]).replace('.', ',') : top[2])}));
+  if (T.mask[j] && !isNaN(T.cert[j]) && T.cls0[j] && T.cls0[j] < 3) { const p = Math.round(T.cert[j] * 100); P.push(tr(T.cert[j] >= 0.8 ? 'pRob' : T.cert[j] >= 0.5 ? 'pMid' : 'pWeak', {p})); }
+  const pl = T.meta.places || [];
+  if (pl.length) { let best = null; for (const p of pl) { const dd = Math.hypot(p.c - (c + 0.5), p.r - (r + 0.5)) * T.meta.cell; if (!best || dd < best[1]) best = [p, dd]; }
+    P.push(tr('pNear', {n: esc(best[0].name), d: dist(best[1])})); }
+  $('cell').innerHTML = `<h2><span>${esc(tr('cell'))} ${x}, ${y}</span><button id="cx" aria-label="Close">×</button></h2>
+   <div class="plain"><p style="font-weight:600;margin-bottom:6px">${esc(tr('plain'))}</p>${P.map(s => `<p>${s}</p>`).join('')}</div>
+   <div class="kv" style="margin-top:10px"><span>${esc(tr('pri'))}</span><b>${esc(cl)}</b><span>${esc(tr('hzM'))}</span><b>${fmt(T.ai[j])}</b><span>${esc(tr('hzO'))}</span><b>${fmt(T.off[j])}</b>
+   <span>${esc(tr('nfc'))}</span><b>${fmt(T.N[j])} · ${fmt(T.F[j])} · ${fmt(T.C[j])}</b><span>${esc(tr('cert'))}</span><b>${fmt(T.cert[j])}</b><span>${esc(tr('ppl'))}</span><b>${esc(T.pop[j])}</b></div>
+   ${why ? `<p style="margin:10px 0 0;font-weight:600">${esc(tr('whyT'))}</p><div class="why">${why}</div><p class="small" style="margin-top:6px">${esc(tr('shapNote'))}</p>` : ''}`;
+  $('cell').hidden = false; $('cx').onclick = () => { $('cell').hidden = true; sel = -1; sitesList(); paint(); }; sitesList(); paint();
 }
 
 function setLayer(k) { layer = k; $('layers').querySelector(`input[value="${k}"]`).checked = true; const L = LAYERS.find(l => l.k === k);
-  $('legend').innerHTML = k === 'prio' ? '<i style="background:rgb(26,127,55)"></i>Top 10 %<i style="background:rgb(124,201,138)"></i>Next 10 %'
-    : `<span>low</span><i style="background:${grad(L.ramp)}"></i><span>high</span>`; paint(); }
+  $('legend').innerHTML = k === 'prio' ? `<i style="background:rgb(26,127,55)"></i>${esc(tr('top10'))}<i style="background:rgb(124,201,138)"></i>${esc(tr('next10'))}`
+    : `<span>${esc(tr('low'))}</span><i style="background:${grad(L.ramp)}"></i><span>${esc(tr('high'))}</span>`;
+  $('meaning').textContent = L.m[lang]; paint(); }
 
 // ---- events -------------------------------------------------------------
 let drag = null;
@@ -308,52 +545,71 @@ cv.addEventListener('pointerup', e => { const d = drag; drag = null; if (!d || d
   const r = wrap.getBoundingClientRect(), c = Math.floor((e.clientX - r.left - view.ox) / view.k), rr = Math.floor((e.clientY - r.top - view.oy) / view.k);
   if (c < 0 || rr < 0 || c >= T.meta.w || rr >= T.meta.h) return; const j = T.lookup[rr * T.meta.w + c]; if (j >= 0) showCell(j); });
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = wrap.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
-$('zin').onclick = () => zoom(1.4); $('zout').onclick = () => zoom(1 / 1.4); $('fit').onclick = () => { fit(); paint(); };
+$('zin').onclick = () => zoom(1.4); $('zout').onclick = () => zoom(1 / 1.4); $('fit').onclick = () => { fit('centre'); paint(); }; $('whole').onclick = () => { fit('whole'); paint(); };
 $('fp').onchange = paint; $('rd').onchange = paint;
-$('fpList').onclick = e => { const b = e.target.closest('button'); if (!b || !T) return; const p = T.meta.places[+b.dataset.n], r = wrap.getBoundingClientRect(), k = Math.max(view.k, 7);
-  view = {k, ox: r.width / 2 - p.c * k, oy: r.height / 2 - p.r * k}; $('fp').checked = true; paint(); };
+$('fpList').onclick = e => { const b = e.target.closest('button'); if (!b || !T) return; const p = T.meta.places[+b.dataset.n]; goTo(p.c, p.r); $('fp').checked = true; paint(); };
+$('siteRows').onclick = e => { const tr_ = e.target.closest('tr[data-j]'); if (!tr_) return; const j = +tr_.dataset.j, [, , c, r] = cellXY(j); goTo(c + 0.5, r + 0.5, 10); showCell(j); };
+$('robOnly').onchange = () => { shown = 25; sitesList(); };
+$('moreSites').onclick = () => { shown += 25; sitesList(); };
+$('csvBtn').onclick = () => { if (!T) return; const t = META.towns.find(x => x.id === T.id);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText()], {type: 'text/csv;charset=utf-8'}));
+  a.download = `candidate_sites_${t.id}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+$('copyCsv').onclick = async () => { try { await navigator.clipboard.writeText(csvText()); $('copyCsv').textContent = tr('copied'); setTimeout(() => $('copyCsv').textContent = tr('copyCsv'), 1500); } catch { $('copyCsv').textContent = tr('copyFail'); } };
 const ro = new ResizeObserver(() => paint()); ro.observe(wrap);
-const recompute = () => { $('wo').textContent = (+$('w').value).toFixed(2); $('hso').textContent = (+$('hs').value).toFixed(2); if (T) { compute(false); if (sel >= 0) showCell(sel); else paint(); } };
+const recompute = () => { $('wo').textContent = fmt(+$('w').value); $('hso').textContent = fmt(+$('hs').value); if (T) { compute(false); if (sel >= 0) showCell(sel); else paint(); } };
 $('w').oninput = recompute; $('hs').oninput = recompute;
-$('reset').onclick = () => { $('w').value = 0.7; $('hs').value = 0.5; Object.keys(W8).forEach(c => { W8[c] = 1; $('iw_' + c).value = 1; $('iwo_' + c).textContent = '1.0'; }); recompute(); };
+$('reset').onclick = () => { $('w').value = 0.7; $('hs').value = 0.5; Object.keys(W8).forEach(c => { W8[c] = 1; $('iw_' + c).value = 1; $('iwo_' + c).textContent = fmt(1, 1); }); recompute(); showKept(true); };
 $('cmp').onchange = e => { cmp = e.target.value; paint(); };
-
-$('layers').innerHTML = LAYERS.map(l => `<label><input type="radio" name="lay" value="${l.k}"${l.k === 'ai' ? ' checked' : ''}>${l.name}<small>${l.note}</small></label>`).join('');
 $('layers').onchange = e => setLayer(e.target.value);
-$('cmp').innerHTML = '<option value="">Off</option>' + LAYERS.map(l => `<option value="${l.k}">${l.name}</option>`).join('');
-$('iw').innerHTML = Object.entries(GROUPS).map(([g, cols]) => `<p style="margin:8px 0 2px;color:var(--mute);font-size:13px">${{pressure: 'Need: pressure', feasibility: 'Feasibility', co: 'Co-benefit'}[g]}</p>` +
-  cols.map(c => `<div class="sl"><label for="iw_${c}">${NICE[c]}</label><output id="iwo_${c}">1.0</output><input type="range" id="iw_${c}" min="0" max="2" step="0.1" value="1"></div>`).join('')).join('');
-Object.keys(W8).forEach(c => $('iw_' + c).oninput = e => { W8[c] = +e.target.value; $('iwo_' + c).textContent = W8[c].toFixed(1); recompute(); });
-$('wo').textContent = '0.70'; $('hso').textContent = '0.50';
 
-// ---- quick questions (no external service) ---------------------------------
-['Which candidate sites here are robust and have high hazard?', 'Which 5 towns have the highest hazard at their candidate sites?', 'Explain this town in two sentences for a planner.']
-  .forEach((q, n) => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => quick(n); $('chips').append(b); });
-// quick questions: answered from the map's own data, so they work for every viewer
+// ---- quick questions (answered from the map's own data) -------------------------
 function quick(n) {
   if (!T) return; const t = META.towns.find(x => x.id === T.id);
   if (n === 0) {
     const out = []; for (let j = 0; j < T.n; j++) if (T.cls[j] && T.cls[j] < 3 && T.ai[j] >= 0.3 && T.cert[j] >= 0.8) out.push(j);
     out.sort((a, b) => T.P[b] - T.P[a]); hi = new Set(out.slice(0, 15)); paint();
-    $('ans').textContent = T.cert.every(v => isNaN(v)) ? `Certainty was not computed for ${t.name}, so robust sites cannot be listed here.`
-      : out.length ? `In ${t.name}, ${out.length} candidate sites are robust (certainty 0.8 or more) and have a model hazard of 0.30 or more at the current weights. The ${Math.min(15, out.length)} with the highest priority are outlined in orange; click one to see why it is ranked.`
-      : `In ${t.name}, no candidate site has both certainty 0.8 or more and a model hazard of 0.30 or more at the current weights.`;
+    $('ans').textContent = T.cert.every(v => isNaN(v)) ? tr('q0none', {t: t.name}) : out.length ? tr('q0', {t: t.name, n: int(out.length), m: Math.min(15, out.length)}) : tr('q0zero', {t: t.name});
   } else if (n === 1) {
     const top = [...META.towns].filter(x => x.top20_hazard != null).sort((a, b) => b.top20_hazard - a.top20_hazard).slice(0, 5);
-    $('ans').textContent = 'Highest mean hazard at the candidate sites:\n' + top.map((x, i) => `${i + 1}. ${x.name} (${x.county}): ${fmt(x.top20_hazard)} at the sites, ${fmt(x.hazard)} in the whole town`).join('\n');
+    $('ans').textContent = tr('q1') + '\n' + top.map((x, i) => tr('q1row', {i: i + 1, t: x.name, c: x.county, a: fmt(x.top20_hazard), b: fmt(x.hazard)})).join('\n');
   } else {
     const ratio = t.hazard ? t.top20_hazard / t.hazard : NaN;
-    $('ans').textContent = `${t.name} (${t.county || 'county not given'}) covers ${t.cells.toLocaleString('en')} cells of 50 m. Its ${t.top20 != null ? t.top20.toLocaleString('en') : '–'} candidate sites (${t.top20_km2 ?? '–'} km²) have a mean model hazard of ${fmt(t.top20_hazard)}, ${isNaN(ratio) ? '' : ratio.toFixed(1) + ' times '}the town average of ${fmt(t.hazard)}`
-      + `${t.robust != null ? `, and ${Math.round(t.robust * 100)} % of them stay in the top 20 % under almost any weighting` : ''}. `
-      + `${t.auc ? `The model was tested here as an unseen town (Test ${t.test}) with an AUC of ${t.auc.toFixed(2)}.` : 'The model was not tested here, because the town has no official cloudburst map.'}`
-      + `${FLOOD.has(t.name) ? ' Real flood places are marked in red.' : ''}`;
+    $('ans').textContent = tr('q2a', {t: t.name, c: t.county || '–', n: int(t.cells), s: int(t.top20), k: fmt(t.top20_km2), h: fmt(t.top20_hazard), r: fmt(ratio, 1), m: fmt(t.hazard)})
+      + (t.robust != null ? tr('q2b', {p: Math.round(t.robust * 100)}) : '') + '. '
+      + (t.auc ? tr('q2c', {x: t.test, a: fmt(t.auc)}) : tr('q2d')) + (FLOOD.has(t.name) ? tr('q2e') : '');
   }
 }
+
+// ---- typed questions: only inside Claude, where the page can ask the model -------------
+const tools = [
+  {name: 'list_towns', description: 'All towns with county, model test AUC, candidate sites, mean hazard, hazard at sites, robust share, people at sites.', execute: () => META.towns},
+  {name: 'town_sites', description: 'Candidate sites (top 20 %) in a town at the CURRENT weights, sorted by priority. Each has id, model hazard, official share, certainty, need, feasibility, co-benefit.',
+   inputSchema: {type: 'object', properties: {town: {type: 'string'}, n: {type: 'integer'}, robust_only: {type: 'boolean'}, min_hazard: {type: 'number'}}, required: ['town']},
+   execute: async ({town, n = 15, robust_only = false, min_hazard = 0}) => { const t = META.towns.find(x => x.name.toLowerCase() === String(town).toLowerCase()); if (!t) throw new Error('unknown town');
+     if (!T || T.id !== t.id) { $('town').value = t.id; await loadTown(t.id); }
+     const out = siteIds(robust_only).filter(j => T.ai[j] >= min_hazard);
+     return {town: t.name, total: out.length, sites: out.slice(0, Math.min(n, 40)).map(j => ({id: j, ai_hazard: +T.ai[j].toFixed(2), official: isNaN(T.off[j]) ? null : +T.off[j].toFixed(2), certainty: isNaN(T.cert[j]) ? null : +T.cert[j].toFixed(2), need: +T.N[j].toFixed(2), feasibility: +T.F[j].toFixed(2), co_benefit: +T.C[j].toFixed(2)}))}; }},
+  {name: 'highlight', description: 'Highlight cells (ids from town_sites) on the map with an orange outline.',
+   inputSchema: {type: 'object', properties: {ids: {type: 'array', items: {type: 'integer'}}}, required: ['ids']},
+   execute: ({ids}) => { hi = new Set(ids.filter(j => j >= 0 && j < T.n)); paint(); return `highlighted ${hi.size} cells`; }}];
+let sample = null, ctl = null;
+if (window.claude?.use) window.claude.use('sample').then(s => { sample = s; $('askBox').hidden = !s; }).catch(() => {});
+async function ask() {
+  const q = $('q').value.trim(); if (!q || !sample) return; ctl?.abort(); ctl = new AbortController(); $('ans').textContent = '…';
+  const sys = `You help a municipal planner read a thesis map of cloudburst hazard and priority sites for nature-based stormwater solutions (rain gardens, swales, ponds) in Swedish towns.
+Facts: a machine-learning model (XGBoost) was trained on official cloudburst maps of Uppsala county and tested on unseen towns (median AUC 0.94 Uppsala, 0.90 Jönköping county). Priority = mask × (w × need × feasibility + (1−w) × co-benefit), need = hazard share × model hazard + rest × pressure. Candidate sites = top 20 % per town. Certainty = share of 300 random weight sets in which a site stays top 20 %; robust = 0.8 or more. The model ranks hazard, it does not give water depth and does not see drain pipes. Call it 'the machine-learning model' or 'the model', never 'AI'.
+Current town: ${META.towns.find(t => t.id === T?.id)?.name || 'none'}. Current weights: w=${$('w').value}, hazard share=${$('hs').value}. Answer in ${lang === 'sv' ? 'Swedish' : 'English'}.
+Use the tools for every number. Answer in at most 120 words, plain language, no markdown tables. When you list sites, also call highlight with their ids so the planner sees them.`;
+  try { const r = await sample([{role: 'user', content: sys + '\n\nQuestion: ' + q}], {tools, signal: ctl.signal, modelTier: 'default', onText: ({text}) => { $('ans').textContent = text; }});
+    $('ans').textContent = r.text; }
+  catch (e) { $('ans').textContent = e.code === 'rate_limited' ? 'Too many questions just now: wait a minute and try again.' : 'The question could not be answered. Try again.'; }
+}
+$('go').onclick = ask; $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ask(); });
+
 // ---- all towns (gallery) ------------------------------------------------------
-const FLOOD = new Set(['Borlänge', 'Jönköping', 'Habo']);
-let galOpen = false, galCards = null, queue = [], busy = 0;
-function toggleGal(on) { galOpen = on ?? !galOpen; $('gal').hidden = !galOpen; $('allBtn').setAttribute('aria-pressed', galOpen);
-  $('allBtn').textContent = galOpen ? 'Back to map' : 'All towns'; if (galOpen) buildGal(); }
+let galOpen = false, galCards = null, queue = [], busy = 0, methOpen = false;
+function toggleGal(on) { galOpen = on ?? !galOpen; if (galOpen) toggleMeth(false); $('gal').hidden = !galOpen; $('allBtn').setAttribute('aria-pressed', galOpen);
+  $('allBtn').textContent = galOpen ? tr('back') : tr('allBtn'); if (galOpen) buildGal(); }
 async function thumb(t, cnv) {
   const d = cache[t.id]?.meta || await (await fetch(`t/${t.id}.json`)).json();
   const im = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `t/${t.id}.jpg`; });
@@ -369,20 +625,19 @@ async function thumb(t, cnv) {
   g.strokeStyle = '#d1242f'; g.lineWidth = 1.5; (d.places || []).forEach(p => { g.beginPath(); g.arc(p.c * s, p.r * s, Math.max(3, p.rad * s), 0, 7); g.stroke(); });
 }
 function pump() { while (busy < 2 && queue.length) { const [t, cnv, card] = queue.shift(); busy++;
-  thumb(t, cnv).then(() => card.querySelector('.tl')?.remove()).catch(() => { const l = card.querySelector('.tl'); if (l) l.textContent = 'Picture could not be drawn'; })
+  thumb(t, cnv).then(() => card.querySelector('.tl')?.remove()).catch(() => { const l = card.querySelector('.tl'); if (l) l.textContent = tr('noPic'); })
     .finally(() => { busy--; pump(); }); } }
 const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target);
   const t = META.towns.find(x => x.id === e.target.dataset.id); queue.push([t, e.target.querySelector('canvas'), e.target]); pump(); }), {root: $('gal'), rootMargin: '300px'});
+function galText(b, t) { b.querySelector('.gi').innerHTML = `<span>${esc(t.county || '–')} · ${t.auc ? `Test ${esc(t.test)}, AUC ${fmt(t.auc)}` : esc(tr('cNoTest'))}</span>
+  <span>${esc(tr('galHaz'))} ${fmt(t.top20_hazard)} · ${esc(tr('galRob'))} ${t.robust != null ? Math.round(t.robust * 100) + ' %' : '–'}</span>${FLOOD.has(t.name) ? `<em>${esc(tr('fpBox'))}</em>` : ''}`; }
 function buildGal() {
   if (!galCards) {
-    $('gcounty').innerHTML = '<option value="">All</option>' + [...new Set(META.towns.map(t => t.county || 'Other'))].map(c => `<option>${esc(c)}</option>`).join('');
     galCards = META.towns.map(t => { const b = document.createElement('button'); b.className = 'tc'; b.dataset.id = t.id;
-      b.innerHTML = `<div class="tw"><canvas aria-label="Priority map of ${esc(t.name)}"></canvas><span class="tl">Drawing…</span></div><b>${esc(t.name)}</b>
-        <span>${esc(t.county || '–')} · ${t.auc ? `Test ${esc(t.test)}, AUC ${t.auc.toFixed(2)}` : 'not a test town'}</span>
-        <span>Hazard at sites ${fmt(t.top20_hazard)} · robust core ${t.robust != null ? Math.round(t.robust * 100) + ' %' : '–'}</span>
-        ${FLOOD.has(t.name) ? '<em>Real flood places</em>' : ''}`;
+      b.innerHTML = `<div class="tw"><canvas aria-label="${esc(t.name)}"></canvas><span class="tl">${esc(tr('drawing'))}</span></div><b>${esc(t.name)}</b><div class="gi" style="display:grid;gap:2px"></div>`;
       b.onclick = () => { toggleGal(false); $('town').value = t.id; loadTown(t.id); }; io.observe(b); return b; });
   }
+  galCards.forEach(b => galText(b, META.towns.find(t => t.id === b.dataset.id)));
   const key = $('gsort').value, cty = $('gcounty').value;
   const list = galCards.filter(b => !cty || (META.towns.find(t => t.id === b.dataset.id).county || 'Other') === cty)
     .sort((a, b) => { const ta = META.towns.find(t => t.id === a.dataset.id), tb = META.towns.find(t => t.id === b.dataset.id);
@@ -391,16 +646,135 @@ function buildGal() {
 }
 $('allBtn').onclick = () => toggleGal(); $('gsort').onchange = buildGal; $('gcounty').onchange = buildGal;
 
+// ---- method and validation page -------------------------------------------------
+const METH = {
+ en: `<h2>How this map was made, and how well it works</h2>
+  <p>The map ranks 50 m cells in 68 Swedish towns as candidate sites for open, ground-level nature-based stormwater solutions, such as rain gardens, swales and ponds. It combines a machine-learning model of cloudburst hazard with a GIS multicriteria analysis of need, feasibility and co-benefit.</p>
+  <div class="big"><div><b>0.94</b><span>median AUC in Uppsala towns the model had not seen (Test A)</span></div><div><b>0.90</b><span>median AUC in Jönköping County, mapped in a separate commission (Test B)</span></div><div><b>67 of 67</b><span>test towns where the model beat all three simpler methods on AUC</span></div><div><b>81–91 %</b><span>of candidate sites kept under alternative weightings and design rain</span></div></div>
+  <h3>1. Data</h3><div class="scroll"><table><tr><th>Data</th><th>Source</th><th>Used for</th></tr>
+  <tr><td>Hydraulic cloudburst maps (Uppsala: 100-year rain; Jönköping: each town's design rain)</td><td>Länsstyrelsen Uppsala (52 towns); Länsstyrelsen Jönköping (15 towns)</td><td>Training target (Uppsala) and independent test (Jönköping)</td></tr>
+  <tr><td>Elevation model, 1 m</td><td>Lantmäteriet</td><td>Slope, hollows, flow paths, wetness index</td></tr>
+  <tr><td>Land cover 2018–2023 (NMD)</td><td>Naturvårdsverket</td><td>Sealed surface, buildings, roads, water, open land, forest</td></tr>
+  <tr><td>Soil map</td><td>SGU</td><td>Infiltration class</td></tr>
+  <tr><td>Population on 1 km squares, 2023; urban areas 2023</td><td>SCB</td><td>Co-benefit; town boundaries</td></tr>
+  <tr><td>Topografi 50</td><td>Lantmäteriet</td><td>Background map</td></tr>
+  <tr><td>Reports on real floods</td><td>Länsstyrelsen Dalarna (2022); Länsstyrelsen Jönköping (2025)</td><td>Independent check of the hazard map</td></tr></table></div>
+  <h3>2. Hazard model and its test</h3>
+  <p>An XGBoost model learned, for each 50 m cell, the share of open ground deeper than 0.1 m in the official maps, from 20 terrain, land-cover and soil inputs and no coordinates. It was tested on whole towns it had not seen: Uppsala towns withheld in five groups (Test A), and all Jönköping towns after training on Uppsala County only (Test B). A hazard cell is one where at least 20 % of the open ground is flooded.</p>
+  <div class="scroll"><table><tr><th>Method</th><th class="num">AUC, Test A</th><th class="num">Hit rate top 20 %, A</th><th class="num">AUC, Test B</th><th class="num">Hit rate top 20 %, B</th></tr>
+  <tr class="best"><td>Machine-learning model</td><td class="num">0.935</td><td class="num">0.867</td><td class="num">0.898</td><td class="num">0.834</td></tr>
+  <tr><td>Flow accumulation</td><td class="num">0.823</td><td class="num">0.698</td><td class="num">0.796</td><td class="num">0.697</td></tr>
+  <tr><td>Low-point (hollow) map</td><td class="num">0.751</td><td class="num">0.720</td><td class="num">0.728</td><td class="num">0.741</td></tr>
+  <tr><td>Equal-weighted GIS need index</td><td class="num">0.675</td><td class="num">0.509</td><td class="num">0.652</td><td class="num">0.505</td></tr></table></div>
+  <p class="small">Medians over test towns. AUC 0.5 = chance, 1 = perfect. The model's AUC was higher than every simpler method in all 52 Uppsala and all 15 Jönköping test towns (one-sided Wilcoxon signed-rank test, p = 1.8 × 10⁻¹⁰ and 3.1 × 10⁻⁵). The model's explanations (SHAP) show that closed hollows, the wetness index and flow paths drive the prediction, which is physically plausible.</p>
+  <h3>3. Priority score</h3>
+  <p>Priority = mask × (w × need × feasibility + (1 − w) × co-benefit), with w = 0.7. Need combines the model hazard (half) with five built-up pressure indicators (half); feasibility uses slope, soil infiltration, open space and distance to water; co-benefit uses population, population change, green-access gap and habitat connectivity. Cells that are mostly water, building or road, or steeper than 12°, are masked. The 20 % of buildable cells with the highest score in each town are the candidate sites.</p>
+  <h3>4. How stable the result is</h3>
+  <ul><li>AHP weights, entropy weights, w = 0.5 or 1.0 and the 500-year rain keep 81–91 % of the candidate sites.</li>
+  <li>Removing the machine-learning hazard keeps only 62 %: the model changes about four in ten sites.</li>
+  <li>Across 300 random weight sets, a median of 41 % of the candidate sites in a town stay in the top 20 % in at least 80 % of the runs: this is the robust core shown by the certainty layer.</li></ul>
+  <h3>5. Check against real floods</h3>
+  <p>Fourteen places reported as flooded in Borlänge (August 2021) and in Jönköping and Habo (10 July 2024) ranked at a median 75th percentile of the model hazard in their towns (one-sided Wilcoxon test against 50, p = 0.059). This is suggestive support, not proof: flow accumulation alone ranked the same places almost as high (median 74th percentile), and the Habo places, where pipes and flat industrial land played a role, ranked low.</p>
+  <h3>6. Limits</h3>
+  <ul><li>A screening tool: it shows where to look first, not what to build. Every site needs a check on the ground.</li>
+  <li>The model learns the hydraulic maps, which do not include drain pipes; it ranks hazard and does not forecast water depth.</li>
+  <li>The 50 m cells are coarse; population is spread evenly over 1 km squares.</li>
+  <li>Land cover describes the period 2018–2023.</li>
+  <li>The real-flood check rests on 14 places from two events.</li></ul>
+  <h3>7. Source</h3>
+  <p>Farasat, F. and Singh Thakur, P. (2026). <i>Cloudburst hazard screening with machine learning and GIS prioritisation of nature-based stormwater solutions in Swedish towns</i>. Master's thesis (MI4002), Dalarna University.</p>`,
+ sv: `<h2>Så togs kartan fram, och så bra fungerar den</h2>
+  <p>Kartan rangordnar rutor på 50 m i 68 svenska tätorter som kandidatplatser för öppna, markbaserade naturbaserade dagvattenlösningar, till exempel regnbäddar, svackdiken och dammar. Den kombinerar en maskininlärningsmodell för skyfallsfara med en GIS-baserad flerkriterieanalys av behov, genomförbarhet och mervärde.</p>
+  <div class="big"><div><b>0,94</b><span>median-AUC i Uppsalatätorter som modellen inte hade sett (test A)</span></div><div><b>0,90</b><span>median-AUC i Jönköpings län, karterat i ett separat uppdrag (test B)</span></div><div><b>67 av 67</b><span>testtätorter där modellen slog alla tre enklare metoder på AUC</span></div><div><b>81–91 %</b><span>av kandidatplatserna kvar med andra viktningar och annat dimensionerande regn</span></div></div>
+  <h3>1. Data</h3><div class="scroll"><table><tr><th>Data</th><th>Källa</th><th>Används till</th></tr>
+  <tr><td>Hydrauliska skyfallskarteringar (Uppsala: 100-årsregn; Jönköping: varje tätorts dimensionerande regn)</td><td>Länsstyrelsen Uppsala (52 tätorter); Länsstyrelsen Jönköping (15 tätorter)</td><td>Träningsmål (Uppsala) och oberoende test (Jönköping)</td></tr>
+  <tr><td>Höjdmodell, 1 m</td><td>Lantmäteriet</td><td>Lutning, lågpunkter, flödesvägar, fuktighetsindex</td></tr>
+  <tr><td>Marktäckedata 2018–2023 (NMD)</td><td>Naturvårdsverket</td><td>Hårdgjord yta, byggnader, vägar, vatten, öppen mark, skog</td></tr>
+  <tr><td>Jordartskarta</td><td>SGU</td><td>Infiltrationsklass</td></tr>
+  <tr><td>Befolkning i rutor om 1 km, 2023; tätorter 2023</td><td>SCB</td><td>Mervärde; tätortsgränser</td></tr>
+  <tr><td>Topografi 50</td><td>Lantmäteriet</td><td>Bakgrundskarta</td></tr>
+  <tr><td>Utredningar om verkliga översvämningar</td><td>Länsstyrelsen Dalarna (2022); Länsstyrelsen Jönköping (2025)</td><td>Oberoende kontroll av farokartan</td></tr></table></div>
+  <h3>2. Modellen för skyfallsfara och hur den testades</h3>
+  <p>En XGBoost-modell lärde sig, för varje ruta på 50 m, andelen öppen mark med mer än 0,1 m vatten i de officiella karteringarna, utifrån 20 variabler om terräng, marktäcke och jord och utan koordinater. Den testades på hela tätorter som den inte hade sett: Uppsalatätorter som hölls utanför i fem grupper (test A), och alla tätorter i Jönköpings län efter träning enbart på Uppsala län (test B). En riskruta är en ruta där minst 20 % av den öppna marken översvämmas.</p>
+  <div class="scroll"><table><tr><th>Metod</th><th class="num">AUC, test A</th><th class="num">Träffandel bästa 20 %, A</th><th class="num">AUC, test B</th><th class="num">Träffandel bästa 20 %, B</th></tr>
+  <tr class="best"><td>Maskininlärningsmodellen</td><td class="num">0,935</td><td class="num">0,867</td><td class="num">0,898</td><td class="num">0,834</td></tr>
+  <tr><td>Flödesackumulation</td><td class="num">0,823</td><td class="num">0,698</td><td class="num">0,796</td><td class="num">0,697</td></tr>
+  <tr><td>Lågpunktskarta</td><td class="num">0,751</td><td class="num">0,720</td><td class="num">0,728</td><td class="num">0,741</td></tr>
+  <tr><td>GIS-behovsindex med lika vikter</td><td class="num">0,675</td><td class="num">0,509</td><td class="num">0,652</td><td class="num">0,505</td></tr></table></div>
+  <p class="small">Medianer över testtätorterna. AUC 0,5 = slump, 1 = perfekt. Modellens AUC var högre än varje enklare metod i alla 52 Uppsalatätorter och alla 15 Jönköpingstätorter (ensidigt Wilcoxons teckenrangtest, p = 1,8 × 10⁻¹⁰ respektive 3,1 × 10⁻⁵). Modellens förklaringar (SHAP) visar att slutna lågpunkter, fuktighetsindex och flödesvägar styr förutsägelsen, vilket är fysikaliskt rimligt.</p>
+  <h3>3. Prioritetspoäng</h3>
+  <p>Prioritet = mask × (w × behov × genomförbarhet + (1 − w) × mervärde), med w = 0,7. Behovet kombinerar modellens fara (hälften) med fem indikatorer för tryck från bebyggelse (hälften); genomförbarheten bygger på lutning, jordens infiltration, öppen yta och avstånd till vatten; mervärdet på befolkning, befolkningsförändring, brist på närhet till grönområde och ekologiska samband. Rutor som till största delen är vatten, byggnad eller väg, eller som lutar mer än 12°, utesluts. De 20 % byggbara rutor som har högst poäng i varje tätort är kandidatplatserna.</p>
+  <h3>4. Hur stabilt resultatet är</h3>
+  <ul><li>AHP-vikter, entropivikter, w = 0,5 eller 1,0 och 500-årsregnet behåller 81–91 % av kandidatplatserna.</li>
+  <li>Utan maskininlärningsmodellens fara behålls bara 62 %: modellen ändrar ungefär fyra av tio platser.</li>
+  <li>Med 300 slumpade viktuppsättningar stannar i median 41 % av kandidatplatserna i en tätort bland de bästa 20 % i minst 80 % av körningarna: det är den robusta kärnan som säkerhetslagret visar.</li></ul>
+  <h3>5. Kontroll mot verkliga översvämningar</h3>
+  <p>Fjorton platser som rapporterats översvämmade i Borlänge (augusti 2021) och i Jönköping och Habo (10 juli 2024) låg i median på 75:e percentilen av modellens fara i sina tätorter (ensidigt Wilcoxontest mot 50, p = 0,059). Det ger ett visst stöd men inget bevis: flödesackumulation ensam rangordnade samma platser nästan lika högt (median 74:e percentilen), och platserna i Habo, där ledningar och flack industrimark spelade in, rangordnades lågt.</p>
+  <h3>6. Begränsningar</h3>
+  <ul><li>Ett screeningverktyg: det visar var man ska börja leta, inte vad som ska byggas. Varje plats behöver kontrolleras på plats.</li>
+  <li>Modellen lär sig de hydrauliska karteringarna, som inte innehåller dagvattenledningar; den rangordnar fara och förutsäger inte vattendjup.</li>
+  <li>Rutorna på 50 m är grova; befolkningen är jämnt fördelad över rutor om 1 km.</li>
+  <li>Marktäcket beskriver perioden 2018–2023.</li>
+  <li>Kontrollen mot verkliga översvämningar bygger på 14 platser från två händelser.</li></ul>
+  <h3>7. Källa</h3>
+  <p>Farasat, F. och Singh Thakur, P. (2026). <i>Cloudburst hazard screening with machine learning and GIS prioritisation of nature-based stormwater solutions in Swedish towns</i>. Masteruppsats (MI4002), Högskolan Dalarna.</p>`};
+function toggleMeth(on) { methOpen = on ?? !methOpen; if (methOpen && galOpen) toggleGal(false); $('meth').hidden = !methOpen; $('methBtn').setAttribute('aria-pressed', methOpen);
+  $('methBtn').textContent = methOpen ? tr('back') : tr('methodBtn'); if (methOpen) { $('methBody').innerHTML = METH[lang]; $('meth').scrollTop = 0; } }
+$('methBtn').onclick = () => toggleMeth();
+
+// ---- printable town sheet ------------------------------------------------------------
+$('printBtn').onclick = () => {
+  if (!T) return; const t = META.towns.find(x => x.id === T.id), ids = siteIds(false).slice(0, 10);
+  let img = ''; try { img = cv.toDataURL('image/png'); } catch {}
+  const today = new Date().toLocaleDateString(loc());
+  $('sheet').innerHTML = `<h1>${esc(t.name)} – ${esc(tr('title'))}</h1><p>${esc(tr('subtitle'))}</p><p>${esc(today)} · ${esc(lname(layer))}</p>
+    ${img ? `<img src="${img}" alt="">` : ''}
+    <div class="cols"><div><h2>${esc(tr('sheetFig'))}</h2><table>${townRows(t).map(([a, b]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</table></div>
+    <div><h2>${esc(tr('sheetTop'))}</h2><table><tr><th>#</th><th>${esc(tr('sheetE'))}</th><th>${esc(tr('sheetN'))}</th><th>${esc(tr('colHaz'))}</th><th>${esc(tr('colCert'))}</th></tr>
+    ${ids.map((j, i) => { const [x, y] = cellXY(j); return `<tr><td>${i + 1}</td><td>${x}</td><td>${y}</td><td>${fmt(T.ai[j])}</td><td>${fmt(T.cert[j])}</td></tr>`; }).join('')}</table></div></div>
+    <h2>${esc(tr('sheetRead'))}</h2><p>${esc(tr('sheetReadT'))}</p>
+    ${(T.meta.places || []).length ? `<p>${esc(T.id === 'borlaenge' ? tr('srcDal') : tr('srcJkp'))}</p>` : ''}
+    <p style="font-size:9pt">${esc(tr('sheetSrc'))}: ${esc($('cite').textContent.trim())}</p>`;
+  const inClaude = !!window.claude; $('printNote').hidden = !inClaude;
+  try { window.print(); } catch { $('printNote').hidden = false; }
+};
+
+// ---- language switch -------------------------------------------------------------
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(e => { const v = TX[lang][e.dataset.t]; if (typeof v === 'string') e.textContent = v; });
+  $('langBtn').textContent = lang === 'sv' ? 'English' : 'Svenska'; $('langBtn').lang = lang === 'sv' ? 'en' : 'sv';
+  $('q').placeholder = tr('askPh');
+  $('layers').innerHTML = LAYERS.map(l => `<label><input type="radio" name="lay" value="${l.k}"${l.k === layer ? ' checked' : ''}>${esc(l.n[lang])}<small>${esc(l.note[lang])}</small></label>`).join('');
+  $('cmp').innerHTML = `<option value="">${esc(tr('off'))}</option>` + LAYERS.map(l => `<option value="${l.k}"${l.k === cmp ? ' selected' : ''}>${esc(l.n[lang])}</option>`).join('');
+  $('iw').innerHTML = Object.entries(GROUPS).map(([g, cols]) => `<p class="small" style="margin:8px 0 2px">${esc({pressure: tr('gPress'), feasibility: tr('gFeas'), co: tr('gCo')}[g])}</p>` +
+    cols.map(c => `<div class="sl"><label for="iw_${c}">${esc(NICE[lang][c])}</label><output id="iwo_${c}">${fmt(W8[c], 1)}</output><input type="range" id="iw_${c}" min="0" max="2" step="0.1" value="${W8[c]}"></div>`).join('')).join('');
+  Object.keys(W8).forEach(c => $('iw_' + c).oninput = e => { W8[c] = +e.target.value; $('iwo_' + c).textContent = fmt(W8[c], 1); recompute(); });
+  $('wo').textContent = fmt(+$('w').value); $('hso').textContent = fmt(+$('hs').value);
+  $('chips').replaceChildren(...TX[lang].quick.map((q, n) => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => quick(n); return b; }));
+  $('gsort').innerHTML = [['name', 'sName'], ['top20_hazard', 'sHaz'], ['robust', 'sRob'], ['auc', 'sAuc'], ['cells', 'sSize']].map(([v, k]) => `<option value="${v}"${$('gsort').value === v ? ' selected' : ''}>${esc(tr(k))}</option>`).join('');
+  if (META) {
+    const cur = $('gcounty').value;
+    $('gcounty').innerHTML = `<option value="">${esc(tr('all'))}</option>` + [...new Set(META.towns.map(t => t.county || 'Other'))].map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    const tsel = $('town').value, by = {}; META.towns.forEach(t => (by[t.county || 'Other'] ??= []).push(t));
+    $('town').innerHTML = Object.entries(by).map(([c, ts]) => `<optgroup label="${esc(c)}">${ts.sort((a, b) => a.name.localeCompare(b.name, 'sv')).map(t => `<option value="${esc(t.id)}">${esc(t.name)}${FLOOD.has(t.name) ? esc(tr('floodTag')) : ''}</option>`).join('')}</optgroup>`).join('');
+    if (tsel) $('town').value = tsel;
+  }
+  $('allBtn').textContent = galOpen ? tr('back') : tr('allBtn'); $('methBtn').textContent = methOpen ? tr('back') : tr('methodBtn');
+  if (methOpen) $('methBody').innerHTML = METH[lang];
+  if (galOpen) buildGal();
+  if (T) { card(); setLayer(layer); showKept(T.kept === 1); sitesList(); if (sel >= 0) showCell(sel); if ($('ans').textContent) $('ans').textContent = ''; }
+}
+$('langBtn').onclick = () => { lang = lang === 'sv' ? 'en' : 'sv'; try { localStorage.setItem('cbm-lang', lang); } catch {} applyLang(); };
+
 $('citeUrl').textContent = location.href.split('#')[0];
-$('copyCite').onclick = async () => { try { await navigator.clipboard.writeText($('cite').textContent.trim()); $('copyCite').textContent = 'Copied'; }
-  catch { $('copyCite').textContent = 'Select the text above and copy it'; } };
+$('copyCite').onclick = async () => { try { await navigator.clipboard.writeText($('cite').textContent.trim()); $('copyCite').textContent = tr('copied'); } catch { $('copyCite').textContent = tr('copyFail'); } };
 
 // ---- start ----------------------------------------------------------------------
 (async () => {
-  try { META = await getJSON('towns.json', 'town list'); } catch { $('load').textContent = 'The town list could not be loaded.'; return; }
-  $('sampleNote').hidden = !META.sample;
-  const by = {}; META.towns.forEach(t => (by[t.county || 'Other'] ??= []).push(t));
-  $('town').innerHTML = Object.entries(by).map(([c, ts]) => `<optgroup label="${esc(c)}">${ts.sort((a, b) => a.name.localeCompare(b.name, 'sv')).map(t => `<option value="${esc(t.id)}">${esc(t.name)}${FLOOD.has(t.name) ? ' · flood places' : ''}</option>`).join('')}</optgroup>`).join('');
+  applyLang();
+  try { META = await getJSON('towns.json', tr('townList')); } catch { $('load').textContent = tr('loadFail'); return; }
+  applyLang();
   $('town').onchange = e => loadTown(e.target.value);
   const first = META.towns.find(t => t.name === 'Jönköping') || META.towns[0]; $('town').value = first.id; setLayer('ai'); await loadTown(first.id);
 })();
